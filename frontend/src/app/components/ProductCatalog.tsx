@@ -249,6 +249,18 @@ function getProductDescription(product: CatalogProduct): string {
   return `Disponible en ${getProductSizes(product).length} presentación(es).`;
 }
 
+// Texto guardado en la presentación (attributes): beneficios, ingredientes, modo de uso.
+// Si la presentación no lo tiene, se usa el de otra presentación del mismo producto.
+function getVariantInfo(product: CatalogProduct, variant: ProductVariant | undefined, keys: string[]): string {
+  const read = (v?: ProductVariant) => {
+    for (const [key, value] of Object.entries(v?.attributes ?? {})) {
+      if (keys.includes(key.toLowerCase()) && typeof value === 'string' && value.trim()) return value.trim();
+    }
+    return '';
+  };
+  return read(variant) || product.variants.map(read).find(Boolean) || '';
+}
+
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'No se pudo cargar el catálogo en este momento.';
 }
@@ -851,11 +863,22 @@ export function ProductPage({
 
             <div>
               <Accordion label="Descripción">{getProductDescription(product)}</Accordion>
+              {getVariantInfo(product, selVariant, ['benefits', 'beneficios']) && (
+                <Accordion label="Beneficios">
+                  <span className="whitespace-pre-line">{getVariantInfo(product, selVariant, ['benefits', 'beneficios'])}</span>
+                </Accordion>
+              )}
               <Accordion label="Ingredientes">
-                Fórmula con ingredientes de origen botánico seleccionados por su eficacia. Libre de sulfatos, parabenos y siliconas.
+                <span className="whitespace-pre-line">
+                  {getVariantInfo(product, selVariant, ['ingredients', 'ingredientes'])
+                    || 'Fórmula con ingredientes de origen botánico seleccionados por su eficacia. Libre de sulfatos, parabenos y siliconas.'}
+                </span>
               </Accordion>
               <Accordion label="Modo de uso">
-                Aplicar sobre la zona a tratar, húmeda o seca. Masajear suavemente y dejar actuar. Enjuagar si es necesario.
+                <span className="whitespace-pre-line">
+                  {getVariantInfo(product, selVariant, ['how_to_use', 'modo_de_uso', 'mododeuso'])
+                    || 'Aplicar sobre la zona a tratar, húmeda o seca. Masajear suavemente y dejar actuar. Enjuagar si es necesario.'}
+                </span>
               </Accordion>
               <Accordion label="Envíos y devoluciones">
                 Envío estándar 3–5 días hábiles. Express 24–48 h. Devoluciones gratuitas los primeros 30 días.
