@@ -36,6 +36,8 @@ export interface Product {
   otrasPresentaciones?: string[];
   /** Todas las presentaciones con sus datos (solo para mostrar en la card del admin). */
   presentaciones?: AdminProductPresentation[];
+  /** Presentación a la que aplican los cambios al editar. */
+  varianteId?: string;
   precio: number;
   precioCosto?: number;
   descripcion: string;

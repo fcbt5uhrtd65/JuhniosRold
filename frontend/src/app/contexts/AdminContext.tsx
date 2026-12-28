@@ -766,6 +766,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         cost: updates.precioCosto,
         image_url: updates.imagen,
         images: updates.imagenes?.filter(Boolean),
+        variant_id: updates.varianteId,
         variant_name: updates.presentacion,
         presentation_number: updates.presentacionNumero,
         presentation_unit: updates.presentacionUnidad,

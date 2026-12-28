@@ -4,7 +4,6 @@ import {
   Briefcase,
   CalendarClock,
   CalendarCog,
-  Check,
   CheckCircle2,
   ChevronRight,
   Clock3,
@@ -19,24 +18,19 @@ import {
   Save,
   Send,
   Trash2,
-  Users,
   UserRound,
   X,
-  XCircle,
 } from 'lucide-react';
 import { useAdmin } from '../../contexts/AdminContext';
 import { useToast } from '../../contexts/ToastContext';
 import { getAllEmployees, getMyEmployeeProfile, type Employee } from '../../services/employees.service';
 import {
-  approveVacationRequest,
   createVacationRequestAttachment,
   createMyOvertimeRequest,
   createMyVacationRequest,
   getMyVacationRequests,
-  getTeamVacationRequests,
   openLaborCertificateRequestPdf,
   openVacationRequestPdf,
-  rejectVacationRequest,
   type EmployeeWorkScheduleDayInput,
   type HRRequestSubtype,
   type LoanDeductionCut,
@@ -51,6 +45,8 @@ import { Card, KpiCard, Badge, type BadgeColor, LoadingState, EmptyState, Modal,
 import { Pagination } from './Pagination';
 import { SearchBar } from './SearchBar';
 import { SignaturePad } from './SignaturePad';
+import { TeamCalendar } from './TeamCalendar';
+import { getOvertimePeriodLabel } from '../../utils/overtimePeriod';
 
 const REQUESTS_PAGE_SIZE_OPTIONS = [5, 10, 20, 50];
 const REASON_TRUNCATE_LENGTH = 90;
@@ -479,22 +475,13 @@ export function AdminEmployeePortal() {
   const [downloadingRequestPdfId, setDownloadingRequestPdfId] = useState<string | null>(null);
   const [uploadingMedicalConstancyRequestId, setUploadingMedicalConstancyRequestId] = useState<string | null>(null);
   const [allEmployees, setAllEmployees] = useState<Employee[]>([]);
-  const [teamRequests, setTeamRequests] = useState<VacationRequest[]>([]);
-  const [teamRequestsTotal, setTeamRequestsTotal] = useState(0);
-  const [teamRequestsPage, setTeamRequestsPage] = useState(1);
-  const [teamRequestsPageSize, setTeamRequestsPageSize] = useState(10);
-  const [teamActionId, setTeamActionId] = useState<string | null>(null);
-  const [teamDecisionRequest, setTeamDecisionRequest] = useState<{ request: VacationRequest; decision: 'approve' | 'reject' } | null>(null);
-  const [teamDecisionComment, setTeamDecisionComment] = useState('');
-  const [teamDecisionSignature, setTeamDecisionSignature] = useState<File | null>(null);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [employeesRes, requestsRes, teamRequestsRes, profileRes] = await Promise.allSettled([
+      const [employeesRes, requestsRes, profileRes] = await Promise.allSettled([
         getAllEmployees(),
         getMyVacationRequests({ limit: 200 }),
-        getTeamVacationRequests({ page: teamRequestsPage, limit: teamRequestsPageSize }),
         getMyEmployeeProfile(),
       ]);
 
@@ -507,18 +494,13 @@ export function AdminEmployeePortal() {
         setRequests(requestsRes.value.data);
       }
 
-      if (teamRequestsRes.status === 'fulfilled') {
-        setTeamRequests(teamRequestsRes.value.data);
-        setTeamRequestsTotal(teamRequestsRes.value.total);
-      }
-
     } catch (error) {
       console.error(error);
       toast.error('No se pudo cargar tu portal de solicitudes');
     } finally {
       setIsLoading(false);
     }
-  }, [currentUser?.id, teamRequestsPage, teamRequestsPageSize, toast]);
+  }, [currentUser?.id, toast]);
 
   useEffect(() => {
     void loadData();
@@ -555,12 +537,6 @@ export function AdminEmployeePortal() {
 
   const employeeById = useMemo(() => new Map(allEmployees.map((employee) => [employee.id, employee])), [allEmployees]);
 
-  const pendingTeamRequests = useMemo(
-    () => teamRequests.filter((request) => ['PENDING', 'IN_REVIEW', 'PENDING_HR', 'PENDING_ADMIN'].includes(request.status)),
-    [teamRequests],
-  );
-  const teamRequestsTotalPages = Math.max(1, Math.ceil(teamRequestsTotal / teamRequestsPageSize));
-
   const paginatedRequests = useMemo(() => {
     const start = (requestsPage - 1) * requestsPageSize;
     return filteredRequests.slice(start, start + requestsPageSize);
@@ -569,10 +545,6 @@ export function AdminEmployeePortal() {
   useEffect(() => {
     setRequestsPage(1);
   }, [requestsQuery, requestsPageSize]);
-
-  useEffect(() => {
-    setTeamRequestsPage(1);
-  }, [teamRequestsPageSize]);
 
   const overtimeTotalHours = useMemo(() => {
     return overtimeShifts.reduce((total, shift) => {
@@ -959,44 +931,6 @@ export function AdminEmployeePortal() {
     }
   };
 
-  const openTeamDecisionModal = (request: VacationRequest, decision: 'approve' | 'reject') => {
-    setTeamDecisionComment('');
-    setTeamDecisionSignature(null);
-    setTeamDecisionRequest({ request, decision });
-  };
-
-  const closeTeamDecisionModal = () => {
-    setTeamDecisionRequest(null);
-    setTeamDecisionComment('');
-    setTeamDecisionSignature(null);
-  };
-
-  const confirmTeamDecision = async () => {
-    if (!teamDecisionRequest) return;
-    const { request, decision } = teamDecisionRequest;
-    if (decision === 'reject' && !teamDecisionComment.trim()) {
-      toast.error('Debes indicar el motivo del rechazo');
-      return;
-    }
-    setTeamActionId(request.id);
-    try {
-      if (decision === 'approve') {
-        await approveVacationRequest(request.id, teamDecisionComment.trim(), teamDecisionSignature);
-        toast.success('Registraste tu aprobación como jefe inmediato');
-      } else {
-        await rejectVacationRequest(request.id, teamDecisionComment.trim(), teamDecisionSignature);
-        toast.info('Registraste tu rechazo como jefe inmediato');
-      }
-      closeTeamDecisionModal();
-      await loadData();
-    } catch (error) {
-      console.error(error);
-      toast.error(error instanceof Error ? error.message : 'No se pudo registrar tu decisión');
-    } finally {
-      setTeamActionId(null);
-    }
-  };
-
   if (isLoading) {
     return <LoadingState label="Cargando tu portal interno..." />;
   }
@@ -1055,98 +989,7 @@ export function AdminEmployeePortal() {
         <KpiCard label="Aprobadas" value={String(stats.approved)} icon={CheckCircle2} color="text-emerald-600 bg-emerald-50" />
       </div>
 
-      {teamRequestsTotal > 0 && (
-        <Card className="p-6 mb-6">
-          <div className="flex items-center justify-between gap-3 mb-1">
-            <div className="flex items-center gap-2">
-              <Users size={15} className="text-gray-400" />
-              <h3 className="text-sm font-semibold text-gray-900">Mi equipo a cargo</h3>
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <Badge label={`${teamRequestsTotal} solicitud${teamRequestsTotal === 1 ? '' : 'es'}`} color="gray" />
-              {pendingTeamRequests.length > 0 && (
-                <Badge label={`${pendingTeamRequests.length} pendiente${pendingTeamRequests.length === 1 ? '' : 's'} en esta página`} color="yellow" />
-              )}
-            </div>
-          </div>
-          <p className="text-xs text-gray-500 mb-4">
-            Como jefe inmediato puedes firmar tu visto bueno o rechazo. La decisión final siempre queda a cargo del Administrador. Las solicitudes ya resueltas se quedan en esta lista con su estado final.
-          </p>
-
-          {teamRequests.length === 0 ? (
-            <p className="text-xs text-gray-400">No hay solicitudes de tu equipo.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {teamRequests.map((request) => {
-                const requester = employeeById.get(request.employee);
-                const Icon = REQUEST_TYPE_ICONS[request.request_type];
-                const isPending = ['PENDING', 'IN_REVIEW', 'PENDING_HR', 'PENDING_ADMIN'].includes(request.status);
-                return (
-                  <div
-                    key={request.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setSelectedRequest(request)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        setSelectedRequest(request);
-                      }
-                    }}
-                    className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-gray-100 p-3 cursor-pointer hover:border-gray-200 hover:bg-gray-50/60 transition-colors"
-                  >
-                    <div className="w-9 h-9 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center flex-shrink-0">
-                      <Icon size={15} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-gray-900 truncate">{requester ? getEmployeeName(requester) : request.employee}</p>
-                      <p className="text-xs text-gray-400 truncate">{getRequestTypeLabel(request.request_type, request.subtype)} · {getRequestScheduleLabel(request)}</p>
-                      {request.reason && (
-                        <p className="text-xs text-gray-400 truncate mt-0.5">{request.reason}</p>
-                      )}
-                    </div>
-                    <Badge label={getStatusLabel(request.status)} color={getStatusColor(request.status)} />
-                    {request.support_document && (
-                      <Paperclip size={13} className="text-gray-300 flex-shrink-0" />
-                    )}
-                    {isPending && (
-                      <div className="flex items-center gap-2 flex-shrink-0" onClick={(event) => event.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => openTeamDecisionModal(request, 'approve')}
-                          disabled={teamActionId === request.id}
-                          className="p-2 rounded-lg border border-gray-200 text-gray-400 hover:bg-emerald-50 hover:text-emerald-600 transition-colors disabled:opacity-40"
-                          title="Firmar aprobación"
-                        >
-                          <Check size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openTeamDecisionModal(request, 'reject')}
-                          disabled={teamActionId === request.id}
-                          className="p-2 rounded-lg border border-gray-200 text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors disabled:opacity-40"
-                          title="Firmar rechazo"
-                        >
-                          <XCircle size={14} />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              <Pagination
-                currentPage={teamRequestsPage}
-                totalPages={teamRequestsTotalPages}
-                totalItems={teamRequestsTotal}
-                itemsPerPage={teamRequestsPageSize}
-                itemsPerPageOptions={REQUESTS_PAGE_SIZE_OPTIONS}
-                onPageChange={setTeamRequestsPage}
-                onItemsPerPageChange={setTeamRequestsPageSize}
-              />
-            </div>
-          )}
-        </Card>
-      )}
+      <TeamCalendar />
 
       <div className="grid xl:grid-cols-[1.2fr_0.8fr] gap-6 items-start">
         <Card className="p-6">
@@ -1515,7 +1358,7 @@ export function AdminEmployeePortal() {
                   Agrega cada día con su horario. Se envían todos juntos en una sola solicitud.
                 </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto] gap-2 items-end mb-3">
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto] gap-2 items-end mb-2">
                   <div>
                     <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1 block">Fecha</label>
                     <input
@@ -1553,6 +1396,17 @@ export function AdminEmployeePortal() {
                   </button>
                 </div>
 
+                <div className="mb-3">
+                  <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1 block">Jornada (diurna / nocturna)</label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={getOvertimePeriodLabel(shiftDraft.date, shiftDraft.start_time, shiftDraft.end_time)}
+                    placeholder="Se calcula con la fecha y el horario"
+                    className={inputCls + ' bg-gray-50'}
+                  />
+                </div>
+
                 {overtimeShifts.length === 0 ? (
                   <p className="text-xs text-gray-400 border border-dashed border-gray-200 rounded-xl p-3 text-center">
                     Aún no has agregado ningún turno.
@@ -1564,6 +1418,7 @@ export function AdminEmployeePortal() {
                         <div className="text-xs text-gray-700">
                           <span className="font-medium">{formatDate(shift.date)}</span>
                           <span className="text-gray-400"> · {formatTime(shift.start_time)} – {formatTime(shift.end_time)}</span>
+                          <span className="text-gray-500"> · {getOvertimePeriodLabel(shift.date, shift.start_time, shift.end_time)}</span>
                         </div>
                         <button
                           type="button"
@@ -2084,7 +1939,7 @@ export function AdminEmployeePortal() {
                     {selectedRequest.overtime_shifts.map((shift) => (
                       <div key={shift.id} className="flex items-center justify-between gap-3 text-xs">
                         <span className="text-gray-700">{formatDate(shift.date)}</span>
-                        <span className="text-gray-500">{formatTime(shift.start_time)} – {formatTime(shift.end_time)}</span>
+                        <span className="text-gray-500">{formatTime(shift.start_time)} – {formatTime(shift.end_time)} · {getOvertimePeriodLabel(shift.date, shift.start_time, shift.end_time)}</span>
                         <span className="font-semibold text-gray-900 flex-shrink-0">{Number(shift.hours_count).toFixed(1)} h</span>
                       </div>
                     ))}
@@ -2187,59 +2042,6 @@ export function AdminEmployeePortal() {
           </div>
         </div>
       )}
-
-      <Modal
-        title={teamDecisionRequest?.decision === 'reject' ? 'Firmar rechazo' : 'Firmar aprobación'}
-        open={Boolean(teamDecisionRequest)}
-        onClose={closeTeamDecisionModal}
-      >
-        {teamDecisionRequest && (
-          <div className="space-y-4">
-            <p className="text-xs text-gray-500">
-              {(() => {
-                const requester = employeeById.get(teamDecisionRequest.request.employee);
-                return `Solicitud de ${requester ? getEmployeeName(requester) : teamDecisionRequest.request.employee} · ${getRequestTypeLabel(teamDecisionRequest.request.request_type, teamDecisionRequest.request.subtype)}.`;
-              })()}
-              {' '}Tu firma queda registrada como jefe inmediato; el Administrador conserva la decisión final.
-            </p>
-            <div>
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1.5 block">
-                Comentario {teamDecisionRequest.decision === 'reject' && '(obligatorio)'}
-              </label>
-              <textarea
-                value={teamDecisionComment}
-                onChange={(event) => setTeamDecisionComment(event.target.value)}
-                rows={3}
-                className={inputCls + ' resize-none'}
-                placeholder={teamDecisionRequest.decision === 'reject' ? 'Indica el motivo del rechazo' : 'Comentario opcional'}
-              />
-            </div>
-            <SignaturePad
-              label="Tu firma"
-              helperText="Dibuja o sube tu firma para esta decisión."
-              onChange={setTeamDecisionSignature}
-            />
-            <div className="flex justify-end gap-2">
-              <button onClick={closeTeamDecisionModal} className="px-4 py-2 border border-gray-200 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
-                Cancelar
-              </button>
-              <button
-                onClick={() => void confirmTeamDecision()}
-                disabled={!teamDecisionSignature || teamActionId === teamDecisionRequest.request.id}
-                className={`px-4 py-2 rounded-lg text-xs font-semibold text-white transition-colors disabled:opacity-40 ${
-                  teamDecisionRequest.decision === 'reject' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'
-                }`}
-              >
-                {teamActionId === teamDecisionRequest.request.id
-                  ? 'Guardando...'
-                  : teamDecisionRequest.decision === 'reject'
-                    ? 'Firmar y rechazar'
-                    : 'Firmar y aprobar'}
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }

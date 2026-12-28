@@ -201,6 +201,12 @@ function ProductReviewsPanel({ productId }: { productId: string }) {
   );
 }
 
+/** Una presentación está activa solo si ella y su producto lo están. */
+function variantEstado(productEstado: Product['estado'], variantActive: boolean): Product['estado'] {
+  if (!variantActive) return 'inactivo';
+  return productEstado;
+}
+
 function estadoBadge(estado: Product['estado'], stockActual?: number, stockMinimo?: number) {
   const isLow = stockActual !== undefined && stockMinimo !== undefined && stockActual > 0 && stockActual < stockMinimo;
   if (estado === 'agotado' || stockActual === 0) {
@@ -464,6 +470,7 @@ export function AdminProducts({ onViewInInventory }: AdminProductsProps = {}) {
         setEditingVariantId(primary?.id ?? null);
         setPrimaryVariantId(primary?.id ?? null);
         setEditVariantImages(variantImageList(primary, product.imagen));
+        if (primary) set({ estado: variantEstado(product.estado, primary.is_active) });
       })
       .catch(() => setEditVariants([]))
       .finally(() => setIsLoadingEditVariants(false));
@@ -483,6 +490,7 @@ export function AdminProducts({ onViewInInventory }: AdminProductsProps = {}) {
       precio: variant.current_price ?? 0,
       precioCosto: variant.cost || undefined,
       codigo: variant.sku,
+      estado: variantEstado(selectedProduct?.estado ?? 'activo', variant.is_active),
       beneficios: typeof beneficios === 'string' ? beneficios : '',
       modoDeUso: typeof modoDeUso === 'string' ? modoDeUso : '',
       ingredientes: typeof ingredientes === 'string' ? ingredientes : '',
@@ -574,11 +582,20 @@ export function AdminProducts({ onViewInInventory }: AdminProductsProps = {}) {
     try {
       if (modalMode === 'edit' && selectedProduct) {
         const isEditingSiblingVariant = editingVariantId !== null && editingVariantId !== primaryVariantId;
+        // El estado es de la presentación elegida. El producto solo queda inactivo
+        // cuando ninguna de sus presentaciones está activa.
+        const editedVariant = editVariants.find(v => v.id === editingVariantId);
+        const variantActive = formData.estado === 'activo';
+        const otherVariants = editVariants.filter(v => v.id !== editingVariantId);
+        const productWasActive = selectedProduct.estado === 'activo';
+        const productEstado: Product['estado'] = !editedVariant
+          ? formData.estado
+          : variantActive || (productWasActive && otherVariants.some(v => v.is_active)) ? 'activo' : 'inactivo';
         const productFields = {
           nombre: formData.nombre,
           categoria: formData.categoria,
           descripcion: formData.descripcion,
-          estado: formData.estado,
+          estado: productEstado,
           marca: formData.marca,
           tipo: formData.tipo,
           beneficios: formData.beneficios,
@@ -589,7 +606,7 @@ export function AdminProducts({ onViewInInventory }: AdminProductsProps = {}) {
         const tasks: Promise<unknown>[] = [
           isEditingSiblingVariant
             ? updateProduct(selectedProduct.id, productFields)
-            : updateProduct(selectedProduct.id, { ...productFields, precio: formData.precio, precioCosto: formData.precioCosto, codigo: formData.codigo, presentacion: formData.presentacion, presentacionNumero: formData.presentacionNumero, presentacionUnidad: formData.presentacionUnidad }),
+            : updateProduct(selectedProduct.id, { ...productFields, varianteId: editedVariant?.id, precio: formData.precio, precioCosto: formData.precioCosto, codigo: formData.codigo, presentacion: formData.presentacion, presentacionNumero: formData.presentacionNumero, presentacionUnidad: formData.presentacionUnidad }),
         ];
         if (isEditingSiblingVariant) {
           tasks.push(updateProductVariant(editingVariantId, {
@@ -599,6 +616,15 @@ export function AdminProducts({ onViewInInventory }: AdminProductsProps = {}) {
             cost: formData.precioCosto,
             price: formData.precio,
           }));
+        }
+        if (editedVariant) {
+          tasks.push(updateProductVariant(editedVariant.id, { is_active: variantActive }));
+          // Al reactivar un producto inactivo, las demás siguen inactivas.
+          if (variantActive && !productWasActive) {
+            otherVariants.filter(v => v.is_active).forEach(v => {
+              tasks.push(updateProductVariant(v.id, { is_active: false }));
+            });
+          }
         }
         if (editingVariantId) {
           tasks.push(updateVariantImages(editingVariantId, editVariantImages));
@@ -1174,7 +1200,7 @@ export function AdminProducts({ onViewInInventory }: AdminProductsProps = {}) {
                       )}
                     </div>
                     <div className="ml-2 flex-shrink-0">
-                      {estadoBadge(product.estado, stockActual, stockMinimo)}
+                      {estadoBadge(selPres ? variantEstado(product.estado, selPres.activa) : product.estado, stockActual, stockMinimo)}
                     </div>
                   </div>
 
@@ -1608,7 +1634,7 @@ export function AdminProducts({ onViewInInventory }: AdminProductsProps = {}) {
                     </div>
 
                     <div>
-                      <FormLabel required>Estado</FormLabel>
+                      <FormLabel required>{modalMode === 'edit' && formData.presentacion ? `Estado de ${formData.presentacion}` : 'Estado'}</FormLabel>
                       <select
                         value={formData.estado}
                         onChange={e => set({ estado: e.target.value as Product['estado'] })}
@@ -2098,7 +2124,7 @@ function ProductViewPanel({ product, inventory, onEdit, onPromotion, onClose }: 
 
         {/* Details */}
         <div className="space-y-4">
-          <div>{estadoBadge(product.estado, inv?.stockActual, inv?.stockMinimo)}</div>
+          <div>{estadoBadge(selectedVariant ? variantEstado(product.estado, selectedVariant.is_active) : product.estado, inv?.stockActual, inv?.stockMinimo)}</div>
 
           <div className="grid grid-cols-2 gap-3">
             <ViewField label="Categoría" value={product.categoria} capitalize />

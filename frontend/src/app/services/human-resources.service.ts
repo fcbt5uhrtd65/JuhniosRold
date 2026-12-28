@@ -971,18 +971,31 @@ export async function createMyOvertimeRequest(payload: {
   throw new Error(res.message);
 }
 
-/** Solicitudes de los empleados que reportan directamente al usuario autenticado
- * (su equipo a cargo como jefe inmediato). Nunca incluye préstamos: esos quedan
- * reservados a RRHH, Administrador, Contabilidad o acceso puntual habilitado. */
-export async function getTeamVacationRequests(params?: { page?: number; limit?: number }): Promise<{
-  data: VacationRequest[];
-  total: number;
-  next: string | null;
-  previous: string | null;
+export interface TeamAbsence {
+  id: string;
+  employee_name: string;
+  request_type: 'PERMISSION' | 'VACATION' | 'LEAVE' | 'INCAPACITY' | 'OVERTIME';
+  approved: boolean;
+  start_date: string;
+  end_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  is_full_day: boolean;
+  /** Turnos de una solicitud de horas extra. */
+  shifts: { date: string; start_time: string; end_time: string }[];
+}
+
+/** Ausencias y horas extra (solo lectura) de los empleados que reportan directamente al usuario
+ * autenticado como jefe inmediato. */
+export async function getTeamAbsences(params: { date_from: string; date_to: string }): Promise<{
+  team_size: number;
+  absences: TeamAbsence[];
 }> {
-  const query = buildQuery({ page: params?.page, page_size: params?.limit });
-  const res = await api.get<VacationRequest[] | PaginatedResponse<VacationRequest>>(`${VACATIONS_PATH}team/${query}`);
-  return normalizeListResponse(res.data);
+  const res = await api.get<{ team_size: number; absences: TeamAbsence[] }>(
+    `${VACATIONS_PATH}team/${buildQuery(params)}`,
+  );
+  if (res.data) return res.data;
+  throw new Error(res.message);
 }
 
 export interface ListLoanParams {

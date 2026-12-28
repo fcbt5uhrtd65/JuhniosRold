@@ -296,7 +296,7 @@ export interface CreateProductPayload {
   tags?: string[];
 }
 
-export type UpdateProductPayload = Partial<CreateProductPayload>;
+export type UpdateProductPayload = Partial<CreateProductPayload> & { variant_id?: string };
 
 function parseAmount(value: string | number | null | undefined): number | null {
   if (value === null || value === undefined || value === '') {
@@ -1085,7 +1085,10 @@ export async function updateProduct(id: string, payload: UpdateProductPayload): 
 
   const categoryMap = await getCategoryMap(true);
 
-  const variant = res.data.variants.find((item) => item.is_active) ?? res.data.variants[0];
+  // Con variant_id los cambios van a esa presentación, aunque esté inactiva.
+  const variant = res.data.variants.find((item) => item.id === payload.variant_id)
+    ?? res.data.variants.find((item) => item.is_active)
+    ?? res.data.variants[0];
   if (
     variant &&
     (

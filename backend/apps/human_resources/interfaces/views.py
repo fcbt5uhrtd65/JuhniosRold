@@ -13,6 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from shared.interfaces.viewsets import SoftDeleteModelViewSet
 
@@ -125,6 +126,13 @@ def get_employee_immediate_manager_users(employee):
             users.append(user)
             seen_user_ids.add(user.id)
     return users
+
+
+def parse_date_param(value):
+    try:
+        return parse_date(value or "")
+    except ValueError:
+        return None
 
 
 class HumanResourcesBaseViewSet(SoftDeleteModelViewSet):
@@ -530,13 +538,12 @@ class VacationRequestViewSet(SoftDeleteModelViewSet):
 
     @action(detail=False, methods=("get",), permission_classes=(IsAuthenticated,), url_path="team")
     def team(self, request):
-        """Solicitudes de los empleados que reportan directamente al usuario
-        autenticado (su equipo a cargo como jefe inmediato).
+        """Calendario de solo lectura de las ausencias y horas extra del equipo
+        a cargo del usuario autenticado como jefe inmediato. No permite aprobar, rechazar ni
+        editar: eso es exclusivo de RRHH y Gerencia.
 
-        Las solicitudes de tipo PRÉSTAMO quedan excluidas de esta vista: son
-        información sensible que el jefe inmediato no debe ver, solo Recursos
-        Humanos, Contabilidad, el Administrador, o alguien con acceso puntual
-        marcado explícitamente (ver ``VacationRequestViewSet.loans``)."""
+        Solo expone quién, qué y cuándo. Motivos, descripciones, soportes y
+        subtipos (p. ej. médico) quedan fuera a propósito."""
         employee = getattr(request.user, "employee_profile", None)
         if not employee:
             return Response(
@@ -544,16 +551,65 @@ class VacationRequestViewSet(SoftDeleteModelViewSet):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        # Los jefes inmediatos ya no ven ni aprueban solicitudes de su equipo:
-        # solo RRHH y Gerencia. Se devuelve vacío (el portal oculta la sección
-        # "Mi equipo a cargo" cuando no hay resultados) sin tocar los datos.
-        queryset = self._self_service_queryset().none()
-        page = self.paginate_queryset(queryset)
-        if page is not None:
-            serializer = self.get_serializer(page, many=True)
-            return self.get_paginated_response(serializer.data)
-        serializer = self.get_serializer(queryset, many=True)
-        return Response(serializer.data)
+        date_from = parse_date_param(request.query_params.get("date_from"))
+        date_to = parse_date_param(request.query_params.get("date_to"))
+        if not date_from or not date_to:
+            raise ValidationError({"detail": "Indica date_from y date_to con formato AAAA-MM-DD."})
+
+        team = (
+            Employee.objects.filter(Q(manager=employee) | Q(immediate_managers=employee))
+            .exclude(pk=employee.pk)
+            .values("pk")
+        )
+        absences = (
+            VacationRequest.objects.select_related("employee")
+            .prefetch_related("overtime_shifts")
+            .filter(
+                employee__in=team,
+                request_type__in=(
+                    VacationRequest.RequestType.PERMISSION,
+                    VacationRequest.RequestType.VACATION,
+                    VacationRequest.RequestType.LEAVE,
+                    VacationRequest.RequestType.INCAPACITY,
+                    VacationRequest.RequestType.OVERTIME,
+                ),
+                start_date__lte=date_to,
+                end_date__gte=date_from,
+            )
+            .exclude(
+                status__in=(
+                    VacationRequest.Status.REJECTED,
+                    VacationRequest.Status.CANCELLED,
+                    VacationRequest.Status.EXPIRED,
+                )
+            )
+            .order_by("start_date", "employee__first_name", "employee__last_name")
+        )
+        approved = {VacationRequest.Status.APPROVED, VacationRequest.Status.FINALIZED}
+        return Response(
+            {
+                "team_size": team.distinct().count(),
+                "absences": [
+                    {
+                        "id": str(item.id),
+                        "employee_name": f"{item.employee.first_name} {item.employee.last_name}".strip()
+                        or item.employee.employee_code,
+                        "request_type": item.request_type,
+                        "approved": item.status in approved,
+                        "start_date": item.start_date,
+                        "end_date": item.end_date,
+                        "start_time": item.start_time,
+                        "end_time": item.end_time,
+                        "is_full_day": item.is_full_day,
+                        "shifts": [
+                            {"date": shift.date, "start_time": shift.start_time, "end_time": shift.end_time}
+                            for shift in item.overtime_shifts.all()
+                        ],
+                    }
+                    for item in absences
+                ],
+            }
+        )
 
     def _loans_queryset(self, request):
         """Base compartida por ``loans`` y ``loans_export_xlsx``: solicitudes de tipo
