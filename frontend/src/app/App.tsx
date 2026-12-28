@@ -11,7 +11,7 @@ import { Hero } from './components/Hero';
 import { ShippingInfo } from './components/ShippingInfo';
 import { PowerProducts } from './components/PowerProducts';
 import { ProductCatalog } from './components/ProductCatalog';
-import { BeforeAfter } from './components/BeforeAfter';
+import { BodySplashShowcase } from './components/BodySplashShowcase';
 import { ProductReviews } from './components/ProductReviews';
 import { Ingredients } from './components/Ingredients';
 import { OilsSection } from './components/OilsSection';
@@ -78,8 +78,8 @@ function PublicSite({ onLoginClick }: { onLoginClick: () => void }) {
         {/* Full product catalog — right after promo */}
         <ProductCatalog onLoginRequired={onLoginClick} />
 
-        {/* Before/After transformations */}
-        <BeforeAfter />
+        {/* Body splash showcase */}
+        <BodySplashShowcase />
 
         {/* Verified customer reviews */}
         <ProductReviews />

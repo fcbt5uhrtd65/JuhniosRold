@@ -35,7 +35,7 @@ const mainNavLinks = [
   { href: '#productos',   label: 'Productos',      hasDropdown: true  },
   { href: '/catalogo',    label: 'Catálogo',       hasDropdown: false },
   { href: '#diagnostico', label: 'Diagnóstico',    hasDropdown: false },
-  { href: '#resultados',  label: 'Antes y Después',hasDropdown: false },
+  { href: '#splash',      label: 'Body Splash',    hasDropdown: false },
   { href: '#pro',         label: 'Modo PRO',       hasDropdown: false },
 ];
 
