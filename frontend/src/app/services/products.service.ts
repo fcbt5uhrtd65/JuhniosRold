@@ -922,7 +922,7 @@ export async function createProduct(payload: CreateProductPayload): Promise<Prod
     }
     if (payload.images && payload.images.length > 0) {
       await syncProductImages(res.data.id, payload.images);
-      return getProductById(res.data.id);
+      return getProductByIdForAdmin(res.data.id);
     }
     const categoryMap = await getCategoryMap(true);
     return normalizeProduct(res.data, categoryMap);
@@ -958,7 +958,7 @@ export async function createProduct(payload: CreateProductPayload): Promise<Prod
     throw new Error('No se pudo crear el producto.');
   }
 
-  return getProductById(res.data.id);
+  return getProductByIdForAdmin(res.data.id);
 }
 
 export interface CreateVariantPayload {

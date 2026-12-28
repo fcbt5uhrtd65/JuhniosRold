@@ -14,10 +14,18 @@ ENV VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID}
 
 RUN npm run build
 
+# Copias WebP livianas de las fotos (foto.png -> foto.png.webp). Los originales
+# del repositorio no se tocan; nginx entrega la copia a quien la soporte.
+FROM python:3.12-alpine AS images
+RUN pip install --no-cache-dir Pillow==11.2.1
+COPY nginx/optimize_images.py /optimize_images.py
+COPY --from=frontend-build /app/dist /dist
+RUN python /optimize_images.py /dist/images
+
 FROM nginx:1.27-alpine
 
 COPY nginx/nginx.prod.conf /etc/nginx/conf.d/default.conf
-COPY --from=frontend-build /app/dist /usr/share/nginx/html
+COPY --from=images /dist /usr/share/nginx/html
 
 EXPOSE 80
 

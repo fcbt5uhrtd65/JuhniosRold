@@ -221,6 +221,14 @@ class ProductSerializer(serializers.ModelSerializer):
     def get_rating_count(self, obj):
         return len(self._ratings(obj))
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if self.context.get("public_images"):
+            from ..interfaces.public_images import externalize_product_images
+
+            externalize_product_images(data)
+        return data
+
     def get_active_promotion(self, obj):
         """La mejor promoción activa entre las de sus variantes, usada para el
         badge de catálogo cuando aún no se ha seleccionado una variante."""

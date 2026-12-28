@@ -49,6 +49,14 @@ class ProductViewSet(SoftDeleteModelViewSet):
             return (permissions.AllowAny(),)
         return (HasComponentAccess(),)
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        # Solo visitantes: el panel necesita la foto original para guardarla igual.
+        context["public_images"] = (
+            self.action in ("list", "retrieve") and not self.request.user.is_authenticated
+        )
+        return context
+
     def get_queryset(self):
         queryset = super().get_queryset()
         if self.action not in ("list", "retrieve") or self.request.user.is_authenticated:
