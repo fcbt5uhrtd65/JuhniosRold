@@ -68,7 +68,7 @@ export function FAQ() {
               </div>
               <h2
                 className="text-4xl md:text-5xl lg:text-6xl font-light leading-none text-foreground"
-                style={{ fontFamily: "'Playfair Display', serif" }}
+                style={{ fontFamily: 'var(--font-display)' }}
               >
                 ¿Tienes dudas?
               </h2>

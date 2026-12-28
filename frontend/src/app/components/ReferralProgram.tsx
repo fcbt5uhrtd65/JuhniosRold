@@ -108,7 +108,7 @@ export function ReferralProgram() {
           <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
             <h2
               className="text-[52px] md:text-[68px] lg:text-[80px] font-light text-stone-900 leading-[0.92] tracking-tight"
-              style={{ fontFamily: "'Playfair Display', serif" }}
+              style={{ fontFamily: 'var(--font-display)' }}
             >
               Comparte y{' '}
               <em style={{ fontStyle: 'italic', color: OLIVE }}>gana</em>
@@ -134,7 +134,7 @@ export function ReferralProgram() {
             <div key={label} className={`flex-1 min-w-[140px] px-6 ${i < 2 ? 'border-r border-stone-100' : ''}`}>
               <span
                 className="block text-[32px] font-light text-stone-900 leading-none mb-1"
-                style={{ fontFamily: "'Playfair Display', serif" }}
+                style={{ fontFamily: 'var(--font-display)' }}
               >
                 {value}
               </span>
@@ -202,7 +202,7 @@ export function ReferralProgram() {
               <div className="flex items-center justify-between px-5 py-4 rounded-2xl mb-4 border border-stone-100 bg-white">
                 <span
                   className="text-[22px] md:text-[26px] tracking-[0.35em] font-light text-stone-800"
-                  style={{ fontFamily: "'Playfair Display', serif" }}
+                  style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {!currentUser ? 'Inicia sesión' : isLoading ? 'Cargando…' : referralCode || '—'}
                 </span>

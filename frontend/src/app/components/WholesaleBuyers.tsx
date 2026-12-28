@@ -61,7 +61,7 @@ export function WholesaleBuyers() {
             </p>
             <h2
               className="text-[34px] sm:text-[44px] md:text-[52px] font-light text-white leading-[0.95] tracking-tight mb-5"
-              style={{ fontFamily: "'Playfair Display', serif" }}
+              style={{ fontFamily: 'var(--font-display)' }}
             >
               Materias<br />
               <em style={{ fontStyle: 'italic', color: '#A8C090' }}>primas</em>
@@ -95,7 +95,7 @@ export function WholesaleBuyers() {
                 >
                   <span
                     className="text-[34px] font-light text-white leading-none"
-                    style={{ fontFamily: "'Playfair Display', serif" }}
+                    style={{ fontFamily: 'var(--font-display)' }}
                   >
                     {value}
                   </span>
@@ -112,7 +112,7 @@ export function WholesaleBuyers() {
                 <div key={cat.code} className="flex items-center gap-2">
                   <span
                     className="text-[10px] font-light w-5 flex-shrink-0"
-                    style={{ color: '#A8C090', fontFamily: "'Playfair Display', serif" }}
+                    style={{ color: '#A8C090', fontFamily: 'var(--font-display)' }}
                   >
                     {cat.code}
                   </span>

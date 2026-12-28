@@ -64,6 +64,12 @@ function getDefaultViewForRole(role?: string) {
 
 export function Admin() {
   const { currentUser } = useAdmin();
+
+  // El panel conserva su propia tipografía (ver styles/fonts.css).
+  useEffect(() => {
+    document.documentElement.classList.add('panel');
+    return () => document.documentElement.classList.remove('panel');
+  }, []);
   const [currentView, setCurrentView] = useState(getDefaultViewForRole(currentUser?.rol));
   const [inventorySearch, setInventorySearch] = useState('');
 

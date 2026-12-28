@@ -143,7 +143,7 @@ export function VideoRodillo() {
           </div>
           <h2
             className="text-3xl sm:text-4xl xl:text-5xl font-light text-stone-900 leading-snug"
-            style={{ fontFamily: "'Playfair Display', serif" }}
+            style={{ fontFamily: 'var(--font-display)' }}
           >
             Rituales que <em className="not-italic font-semibold" style={{ color: OLIVE }}>transforman</em>
           </h2>

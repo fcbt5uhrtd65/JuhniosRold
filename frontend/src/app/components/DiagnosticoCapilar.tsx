@@ -325,7 +325,7 @@ export function DiagnosticoCapilar() {
               {/* Título Playfair */}
               <h2
                 className="text-3xl sm:text-4xl xl:text-5xl font-light text-stone-900 leading-snug mb-5"
-                style={{ fontFamily: "'Playfair Display', serif" }}
+                style={{ fontFamily: 'var(--font-display)' }}
               >
                 Descubre qué necesita<br />
                 <em
@@ -482,7 +482,7 @@ export function DiagnosticoCapilar() {
                           >
                             <h3
                               className="mb-2 text-2xl font-light leading-tight text-stone-950 sm:text-3xl md:text-4xl"
-                              style={{ fontFamily: "'Playfair Display', serif" }}
+                              style={{ fontFamily: 'var(--font-display)' }}
                             >
                               {questions[currentQuestion].question}
                             </h3>

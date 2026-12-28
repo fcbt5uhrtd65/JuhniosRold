@@ -85,7 +85,7 @@ export function ProductReviews() {
             </div>
             <h2
               className="max-w-2xl text-4xl font-light leading-[0.96] text-stone-950 md:text-5xl"
-              style={{ fontFamily: "'Playfair Display', serif" }}
+              style={{ fontFamily: 'var(--font-display)' }}
             >
               Lo que dicen quienes ya hicieron su ritual
             </h2>

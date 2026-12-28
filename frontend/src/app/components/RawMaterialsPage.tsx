@@ -259,7 +259,7 @@ export function RawMaterialsPage({ onLoginClick }: { onLoginClick: () => void })
                 </p>
                 <h1
                   className="text-[56px] md:text-[72px] lg:text-[84px] font-light text-stone-900 leading-[0.92] tracking-tight"
-                  style={{ fontFamily: "'Playfair Display', serif" }}
+                  style={{ fontFamily: 'var(--font-display)' }}
                 >
                   Materias<br />
                   <em style={{ fontStyle: 'italic', color: OLIVE }}>primas</em>
@@ -648,7 +648,7 @@ export function RawMaterialsPage({ onLoginClick }: { onLoginClick: () => void })
                     <p className="mb-2 text-[9px] uppercase tracking-[0.24em] text-stone-400">{groupLabel(selectedMaterial)}</p>
                     <h2
                       className="text-3xl font-light leading-tight text-stone-900"
-                      style={{ fontFamily: "'Playfair Display', serif" }}
+                      style={{ fontFamily: 'var(--font-display)' }}
                     >
                       {selectedMaterial.name}
                     </h2>

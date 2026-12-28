@@ -60,22 +60,32 @@ export function BodySplashShowcase() {
     <section ref={sectionRef} id="splash" className="overflow-hidden bg-white py-20">
       <div className="mx-auto grid max-w-[1400px] items-center gap-10 px-6 md:px-10 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:gap-6 lg:px-14">
         <div className="flex flex-col items-center text-center">
-          <span className="text-[10px] font-medium uppercase tracking-[0.35em] text-stone-500">
+          <span
+            className="uppercase text-stone-500"
+            style={{ fontWeight: 300, fontSize: 11, letterSpacing: '0.24em' }}
+          >
             Lociones corporales
           </span>
           <h2
-            className="mt-4 text-4xl font-light leading-none text-stone-900 md:text-5xl"
-            style={{ fontFamily: "'Playfair Display', serif" }}
+            className="mt-4"
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontWeight: 500,
+              fontSize: 'clamp(40px, 6vw, 60px)',
+              letterSpacing: '-0.01em',
+              lineHeight: 1.05,
+              color: OLIVE,
+            }}
           >
-            Sofi&apos;s <span className="font-medium" style={{ color: OLIVE }}>Secret</span>
+            Sofi&apos;s Secret
           </h2>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setPlaying((p) => !p)}
               aria-label={playing ? 'Pausar carrusel' : 'Reproducir carrusel'}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-300 text-stone-700 hover:border-stone-500"
+              className="flex h-10 w-10 items-center sm:h-11 sm:w-11 justify-center rounded-full border border-stone-300 text-stone-700 hover:border-stone-500"
             >
               {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </button>
@@ -86,7 +96,7 @@ export function BodySplashShowcase() {
                 onClick={() => setActive(i)}
                 aria-label={`Ver ${slide.name}`}
                 aria-current={i === active}
-                className="h-11 w-11 overflow-hidden rounded-full border-2 p-0.5 transition-colors"
+                className="h-10 w-10 sm:h-11 sm:w-11 overflow-hidden rounded-full border-2 p-0.5 transition-colors"
                 style={{ borderColor: i === active ? OLIVE : '#e7e5e4' }}
               >
                 <img src={slide.image} alt="" loading="lazy" className="h-full w-full rounded-full object-cover" />
@@ -94,16 +104,22 @@ export function BodySplashShowcase() {
             ))}
           </div>
 
-          <div className="mt-8 min-h-[96px]">
-            <h3 className="text-xl font-semibold uppercase tracking-wide text-stone-900 md:text-2xl">
+          <div className="mt-8 min-h-[112px]">
+            <h3
+              className="uppercase text-stone-900"
+              style={{ fontWeight: 400, fontSize: 17, letterSpacing: '0.3em' }}
+            >
               {slides[active].name}
             </h3>
-            <p className="mt-3 text-sm leading-relaxed text-stone-500">{slides[active].phrase}</p>
+            <p className="mt-3 leading-relaxed text-stone-500" style={{ fontWeight: 300, fontSize: 16 }}>
+              {slides[active].phrase}
+            </p>
           </div>
 
           <a
             href="#catalogo"
-            className="mt-4 inline-flex items-center gap-2 rounded-full border border-stone-300 px-6 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-stone-700 transition-colors hover:border-stone-500 hover:text-stone-900"
+            className="mt-4 inline-flex items-center gap-2 rounded-full border border-stone-300 px-6 py-3 uppercase text-stone-700 transition-colors hover:border-stone-500 hover:text-stone-900"
+            style={{ fontWeight: 400, fontSize: 12, letterSpacing: '0.14em' }}
           >
             Ver catálogo
             <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />

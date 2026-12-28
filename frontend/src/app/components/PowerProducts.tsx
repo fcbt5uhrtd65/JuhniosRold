@@ -439,7 +439,7 @@ function ProductPage({
           {/* Panel derecho */}
           <div className="flex flex-col">
             <p className="text-[10px] tracking-[0.28em] uppercase text-stone-400 mb-2">{product.category}</p>
-            <h1 className="text-[32px] font-light text-stone-900 leading-tight mb-3" style={{ fontFamily: "'Playfair Display', serif" }}>
+            <h1 className="text-[32px] font-light text-stone-900 leading-tight mb-3" style={{ fontFamily: 'var(--font-display)' }}>
               {product.name}
             </h1>
             <p className="text-[13px] text-stone-500 leading-relaxed mb-4">{product.shortDesc}</p>
@@ -571,7 +571,7 @@ function ProductPage({
         {related.length > 0 && (
           <div className="mt-20 pt-10 border-t border-stone-100">
             <div className="flex items-end justify-between mb-8">
-              <h2 className="text-[22px] font-light text-stone-900" style={{ fontFamily: "'Playfair Display', serif" }}>
+              <h2 className="text-[22px] font-light text-stone-900" style={{ fontFamily: 'var(--font-display)' }}>
                 También te puede interesar
               </h2>
               <span className="text-[11px] text-stone-400">{related.length} producto{related.length !== 1 ? 's' : ''}</span>
@@ -955,7 +955,7 @@ export function PowerProducts({ onLoginRequired }: { onLoginRequired?: () => voi
             </p>
             <h2
               className="text-4xl md:text-5xl font-light text-stone-900 leading-tight"
-              style={{ fontFamily: "'Playfair Display', serif" }}
+              style={{ fontFamily: 'var(--font-display)' }}
             >
               Se acerca{' '}
               <span className="font-semibold text-stone-950">Black Friday</span>

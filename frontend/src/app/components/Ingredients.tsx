@@ -145,7 +145,7 @@ function PanelLaboratorio() {
 
           <div className="flex items-end justify-between gap-8 flex-wrap mb-10 md:mb-16">
             <h2 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl leading-none tracking-tight"
-              style={{ fontFamily: "'Playfair Display', serif" }}>
+              style={{ fontFamily: 'var(--font-display)' }}>
               Formulado<br />
               <span className="text-muted-foreground">para quien</span><br />
               exige más.
@@ -231,7 +231,7 @@ function PanelRituales() {
           </div>
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6">
-            <h2 className="text-3xl sm:text-4xl md:text-6xl leading-none text-foreground" style={{ fontFamily: "'Playfair Display', serif" }}>
+            <h2 className="text-3xl sm:text-4xl md:text-6xl leading-none text-foreground" style={{ fontFamily: 'var(--font-display)' }}>
               Rituales de<br />Belleza
             </h2>
 

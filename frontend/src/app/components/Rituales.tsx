@@ -166,7 +166,7 @@ export function Rituales() {
             </p>
             <h2
               className="text-4xl md:text-5xl lg:text-6xl font-light text-stone-900 leading-[1.1] mb-5"
-              style={{ fontFamily: "'Playfair Display', serif" }}
+              style={{ fontFamily: 'var(--font-display)' }}
             >
               Rituales de<br />Belleza
             </h2>
@@ -280,7 +280,7 @@ export function Rituales() {
                     <div className="text-[8px] tracking-[0.25em] uppercase text-stone-400">Step</div>
                     <div
                       className="text-2xl font-light text-stone-800 leading-tight"
-                      style={{ fontFamily: "'Playfair Display', serif" }}
+                      style={{ fontFamily: 'var(--font-display)' }}
                     >
                       {step.number}
                     </div>
@@ -308,7 +308,7 @@ export function Rituales() {
                   <div>
                     <div
                       className="text-base font-light text-stone-900 leading-snug"
-                      style={{ fontFamily: "'Playfair Display', serif" }}
+                      style={{ fontFamily: 'var(--font-display)' }}
                     >
                       {step.product}
                     </div>
@@ -323,7 +323,7 @@ export function Rituales() {
                     <div className="text-[8px] tracking-[0.2em] uppercase text-stone-400">Min</div>
                     <div
                       className="text-xl font-light text-stone-700"
-                      style={{ fontFamily: "'Playfair Display', serif" }}
+                      style={{ fontFamily: 'var(--font-display)' }}
                     >
                       {step.min}
                     </div>

@@ -100,7 +100,7 @@ export function Laboratorio() {
             </div>
             <h2
               className="text-5xl md:text-6xl lg:text-7xl font-light text-stone-900 leading-[1.05]"
-              style={{ fontFamily: "'Playfair Display', serif" }}
+              style={{ fontFamily: 'var(--font-display)' }}
             >
               Formulado<br />
               <em
@@ -185,7 +185,7 @@ export function Laboratorio() {
                 {/* Porcentaje */}
                 <div
                   className="text-5xl md:text-6xl font-light text-white leading-none mb-3"
-                  style={{ fontFamily: "'Playfair Display', serif" }}
+                  style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {pct}
                 </div>

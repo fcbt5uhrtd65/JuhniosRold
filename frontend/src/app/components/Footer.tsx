@@ -74,7 +74,7 @@ export function Footer() {
         <div className="border-b border-white/10 pb-14 mb-14">
           <p
             className="text-[42px] md:text-[58px] lg:text-[72px] font-light text-white leading-[0.92] tracking-tight max-w-4xl"
-            style={{ fontFamily: "'Playfair Display', serif" }}
+            style={{ fontFamily: 'var(--font-display)' }}
           >
             Colombia entera<br />
             <em style={{ fontStyle: 'italic', color: 'rgba(255,255,255,0.5)' }}>nos conoce.</em>

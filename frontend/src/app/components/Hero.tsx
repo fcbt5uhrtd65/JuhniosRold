@@ -20,8 +20,8 @@ const CircleSeal = () => (
       <defs>
         <style>{`
           .cs-line { fill: none; stroke: #6f725f; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-          .cs-text { fill: #6f725f; font-family: Arial, Helvetica, sans-serif; font-size: 31px; font-weight: 600; letter-spacing: 5px; }
-          .cs-text-sm { fill: #6f725f; font-family: Arial, Helvetica, sans-serif; font-size: 29px; font-weight: 600; letter-spacing: 5px; }
+          .cs-text { fill: #6f725f; font-family: var(--font-body); font-size: 31px; font-weight: 600; letter-spacing: 5px; }
+          .cs-text-sm { fill: #6f725f; font-family: var(--font-body); font-size: 29px; font-weight: 600; letter-spacing: 5px; }
         `}</style>
         <path id="cs-top-arc" d="M 105 256 A 151 151 0 0 1 407 256" fill="none" />
         <path id="cs-bot-arc" d="M 407 256 A 151 151 0 0 1 105 256" fill="none" />

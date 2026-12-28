@@ -93,7 +93,7 @@ export function OilsSection() {
             </div>
             <h2
               className="text-5xl md:text-6xl font-light text-stone-900 leading-tight"
-              style={{ fontFamily: "'Playfair Display', serif" }}
+              style={{ fontFamily: 'var(--font-display)' }}
             >
               Aceites{' '}
               <em
@@ -220,7 +220,7 @@ export function OilsSection() {
                           className={`font-light text-stone-900 leading-snug transition-all duration-300 ${
                             isActive ? 'text-xl' : 'text-base'
                           }`}
-                          style={{ fontFamily: "'Playfair Display', serif" }}
+                          style={{ fontFamily: 'var(--font-display)' }}
                         >
                           {o.name}
                         </div>

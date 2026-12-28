@@ -165,7 +165,7 @@ export function LocationMap() {
             </div>
             <h2
               className="text-[36px] sm:text-5xl lg:text-[56px] font-light leading-[1.0] tracking-tight text-stone-900"
-              style={{ fontFamily: "'Playfair Display', serif" }}
+              style={{ fontFamily: 'var(--font-display)' }}
             >
               Llegamos a toda<br />
               <em className="not-italic font-medium" style={{ color: OLIVE }}>Colombia.</em>
@@ -186,7 +186,7 @@ export function LocationMap() {
               { value: '2–5d',              label: 'entrega' },
             ].map(({ value, label }) => (
               <div key={label}>
-                <div className="text-2xl sm:text-3xl font-light text-stone-900" style={{ fontFamily: "'Playfair Display', serif" }}>{value}</div>
+                <div className="text-2xl sm:text-3xl font-light text-stone-900" style={{ fontFamily: 'var(--font-display)' }}>{value}</div>
                 <div className="text-[9px] tracking-[0.25em] uppercase text-stone-400 mt-0.5">{label}</div>
               </div>
             ))}

@@ -160,7 +160,7 @@ export function BeforeAfter() {
             </div>
             <h2
               className="text-4xl font-light leading-none text-stone-900 md:text-5xl lg:text-6xl"
-              style={{ fontFamily: "'Playfair Display', serif" }}
+              style={{ fontFamily: 'var(--font-display)' }}
             >
               Antes <span className="font-medium" style={{ color: OLIVE }}>&</span> Despues
             </h2>

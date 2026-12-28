@@ -140,7 +140,7 @@ export function ModoPro({ onLoginRequired }: ModoProProps) {
               </p>
               <h2
                 className="font-light text-white leading-[0.92] tracking-tight mb-5"
-                style={{ fontFamily: "'Playfair Display', serif", fontSize: 'clamp(38px, 5vw, 64px)' }}
+                style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(38px, 5vw, 64px)' }}
               >
                 Modo <em style={{ fontStyle: 'italic' }}>PRO</em>
               </h2>
@@ -180,7 +180,7 @@ export function ModoPro({ onLoginRequired }: ModoProProps) {
                   <div key={label}>
                     <span
                       className="block text-[34px] font-light text-stone-900 leading-none mb-1 break-words"
-                      style={{ fontFamily: "'Playfair Display', serif" }}
+                      style={{ fontFamily: 'var(--font-display)' }}
                     >
                       {val}
                     </span>
