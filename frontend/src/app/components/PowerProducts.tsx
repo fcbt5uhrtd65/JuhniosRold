@@ -642,20 +642,7 @@ function ProductPage({
   );
 }
 
-/* Posición y escala de cada lugar visible del carrusel (centro = 0). */
-const OFFER_SLOTS: Record<number, { left: string; scale: number; opacity: number }> = {
-  [-2]: { left: '9%', scale: 0.42, opacity: 0.7 },
-  [-1]: { left: '27%', scale: 0.62, opacity: 0.9 },
-  0: { left: '50%', scale: 1, opacity: 1 },
-  1: { left: '73%', scale: 0.62, opacity: 0.9 },
-  2: { left: '91%', scale: 0.42, opacity: 0.7 },
-};
 
-const OFFER_SLOTS_MOBILE: Record<number, { left: string; scale: number; opacity: number }> = {
-  [-1]: { left: '14%', scale: 0.5, opacity: 0.85 },
-  0: { left: '50%', scale: 1, opacity: 1 },
-  1: { left: '86%', scale: 0.5, opacity: 0.85 },
-};
 
 function useIsMobile(): boolean {
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
@@ -667,175 +654,206 @@ function useIsMobile(): boolean {
   return isMobile;
 }
 
-/* ── Carrusel de ofertas: fila de 5 fotos sin fondo, la del centro grande ── */
-function OffersCarousel({ products, onView }: {
+/* ── Carrusel de ofertas en arco ── */
+const SALE_RED = '#E4103F';
+
+/* Versión sin fondo de una foto del catálogo (public/images/cutouts). Si un
+   producto no la tiene, se muestra su foto original sobre una tarjeta blanca. */
+function OfferPhoto({ src, alt }: { src: string; alt: string }) {
+  const cutout = src.includes('/images/catalog/')
+    ? src.replace('/images/catalog/', '/images/cutouts/').replace(/\.png(\.webp)?$/i, '.webp')
+    : null;
+  const [failed, setFailed] = useState(false);
+
+  if (!cutout || failed) {
+    return <img src={src} alt={alt} draggable={false} className="h-full w-full rounded-3xl bg-white object-contain p-3 shadow-xl" />;
+  }
+  return (
+    <img
+      src={cutout}
+      alt={alt}
+      draggable={false}
+      onError={() => setFailed(true)}
+      className="h-full w-full object-contain"
+      style={{ filter: 'drop-shadow(0 18px 22px rgba(60,0,15,0.28))' }}
+    />
+  );
+}
+
+/* Medidas del escenario según la pantalla. La referencia de computador es 1440×910. */
+function useStage() {
+  const measure = () => {
+    const width = document.documentElement.clientWidth;
+    if (width < 768) {
+      const height = Math.min(width * 0.8, 340);
+      return {
+        mobile: true, width, scale: 1,
+        stage: height + 20, boxW: width * 0.5, boxH: height, dx: width * 0.31, dy: 30,
+        side: 0.5, sag: width * 0.22,
+      };
+    }
+    const scale = Math.max(0.55, Math.min(1, width / 1440, (window.innerHeight - 260) / 650));
+    return {
+      mobile: false, width, scale,
+      stage: 470 * scale, boxW: 280 * scale, boxH: 455 * scale, dx: 385 * scale, dy: 73 * scale,
+      side: 0.7, sag: 360 * scale,
+    };
+  };
+  const [stage, setStage] = useState(measure);
+  useEffect(() => {
+    const onResize = () => setStage(measure());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return stage;
+}
+
+function OffersCarousel({ products, onView, onAdd }: {
   products: Product[];
   onView: (p: Product) => void;
+  onAdd: (p: Product) => void;
 }) {
-  const [active, setActive] = useState(0);
+  // `step` crece sin volver a cero: así cada foto siempre gira en la misma dirección.
+  const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
-  const isMobile = useIsMobile();
+  const view = useStage();
   const total = products.length;
-  const slots = isMobile ? OFFER_SLOTS_MOBILE : OFFER_SLOTS;
-  const reach = isMobile ? 1 : 2;
-
-  const goTo = useCallback((index: number) => {
-    setActive(((index % total) + total) % total);
-  }, [total]);
+  const wrap = (index: number) => ((index % total) + total) % total;
 
   useEffect(() => {
     if (total <= 1 || paused) return;
-    const timer = setInterval(() => setActive(current => (current + 1) % total), 3200);
-    return () => clearInterval(timer);
-  }, [total, paused]);
-
-  useEffect(() => {
-    if (active >= total) setActive(0);
-  }, [active, total]);
-
-  useEffect(() => {
-    warmImageCache([
-      products[(active + 1) % total]?.images[0],
-      products[(active + 2) % total]?.images[0],
-      products[(active + 3) % total]?.images[0],
-    ]);
-  }, [active, products, total]);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setTimeout(() => setStep(current => current + 1), 3800);
+    return () => window.clearTimeout(timer);
+  }, [step, total, paused]);
 
   const handleTouchStart = (event: React.TouchEvent) => {
     touchStartX.current = event.touches[0].clientX;
+    setPaused(true);
   };
 
   const handleTouchEnd = (event: React.TouchEvent) => {
+    setPaused(false);
     if (touchStartX.current === null) return;
     const delta = event.changedTouches[0].clientX - touchStartX.current;
     touchStartX.current = null;
     if (Math.abs(delta) < 40) return;
-    goTo(active + (delta < 0 ? 1 : -1));
+    setStep(current => current + (delta < 0 ? 1 : -1));
   };
 
   if (total === 0) return null;
-  const current = products[active];
+  const current = products[wrap(step)];
+
+  // Ángulo y radio del círculo que pasa por la foto central y las laterales.
+  const angle = 2 * Math.atan(view.dy / view.dx);
+  const degrees = (angle * 180) / Math.PI;
+  const radius = view.dx / Math.sin(angle);
+  const arcRadius = ((view.width / 2) ** 2 + view.sag ** 2) / (2 * view.sag);
+  const arcTop = view.boxH * 0.36;
+  const s = view.scale;
+  const arrowClass =
+    'flex flex-shrink-0 items-center justify-center rounded-full border border-white/80 text-white transition-colors hover:bg-white/15';
+  const arrowSize = view.mobile ? 44 : Math.max(44, 54 * s);
 
   return (
-    <div onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div
-        className="relative select-none overflow-hidden"
-        style={{ height: isMobile ? 'min(88vw, 380px)' : 'min(44vw, 520px)', touchAction: 'pan-y' }}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        {products.map((item, index) => {
-          const offset = total > 1 ? circularOffset(index, active, total) : 0;
-          const slot = Math.abs(offset) <= reach ? slots[offset] : undefined;
-          const isActive = offset === 0;
-          const hiddenSide = offset < 0 ? -1 : 1;
+    <div
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      style={{ touchAction: 'pan-y' }}
+    >
+      <div className="relative select-none" style={{ height: view.stage }}>
+        {/* Arco rojo */}
+        <div
+          aria-hidden="true"
+          className="absolute left-1/2 -translate-x-1/2 rounded-full"
+          style={{ top: arcTop, width: arcRadius * 2, height: arcRadius * 2, backgroundColor: SALE_RED }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0"
+          style={{ top: arcTop + view.sag - 1, height: 900, backgroundColor: SALE_RED }}
+        />
 
+        {[-2, -1, 0, 1, 2].map(offset => {
+          const position = step + offset;
+          const item = products[wrap(position)];
+          const center = offset === 0;
+          const hidden = Math.abs(offset) > 1 || (total === 1 && !center);
+          // Inclinación final de 15°: la del giro menos una corrección.
+          const tilt = offset * (15 - degrees);
           return (
             <motion.div
-              key={item.id}
-              className="absolute top-0 h-full flex items-center justify-center"
-              style={{
-                width: isMobile ? '70%' : '34%',
-                zIndex: 10 - Math.abs(offset),
-                pointerEvents: slot ? 'auto' : 'none',
-                cursor: 'pointer',
-              }}
-              initial={false}
-              animate={{
-                left: slot ? slot.left : hiddenSide < 0 ? '-20%' : '120%',
-                x: '-50%',
-                scale: slot ? slot.scale : 0.3,
-                opacity: slot ? slot.opacity : 0,
-              }}
-              transition={{ type: 'spring', stiffness: 170, damping: 26 }}
-              onClick={() => (isActive ? onView(item) : goTo(index))}
+              key={position}
+              className="absolute left-1/2 h-0 w-0"
+              style={{ top: view.boxH / 2, originX: '0px', originY: `${radius}px`, zIndex: 10 - Math.abs(offset) }}
+              initial={{ rotate: offset * degrees, opacity: 0 }}
+              animate={{ rotate: offset * degrees, opacity: hidden ? 0 : 1 }}
+              transition={{ type: 'spring', stiffness: 90, damping: 20 }}
             >
-              <div className="relative w-full h-full">
-                <motion.img
-                  src={item.images[0]}
-                  alt={item.name}
-                  className="absolute inset-0 w-full h-full object-contain p-4"
-                  draggable={false}
-                  loading={Math.abs(offset) <= reach ? 'eager' : 'lazy'}
-                  decoding="async"
-                  whileHover={isActive ? { y: -10, transition: { duration: 0.3 } } : undefined}
-                />
-                {item.discountPercent ? (
-                  <div className="absolute top-[6%] left-[4%] z-10 flex items-baseline gap-1 px-4 py-2 rounded-full bg-[#E0103F] text-white shadow-md leading-none">
-                    <span className="text-[26px] md:text-[34px] font-extrabold tracking-tight">-{item.discountPercent}%</span>
-                    <span className="text-[10px] md:text-[12px] font-bold tracking-wider">OFERTA</span>
-                  </div>
+              <motion.button
+                type="button"
+                aria-label={center ? `Ver ${item.name}` : `Traer ${item.name} al centro`}
+                tabIndex={hidden ? -1 : 0}
+                onClick={() => (center ? onView(item) : setStep(position))}
+                className="absolute cursor-pointer"
+                style={{
+                  width: view.boxW, height: view.boxH,
+                  left: -view.boxW / 2, top: -view.boxH / 2,
+                  pointerEvents: hidden ? 'none' : 'auto',
+                }}
+                initial={false}
+                animate={{ rotate: tilt, scale: center ? 1 : view.side }}
+                transition={{ type: 'spring', stiffness: 90, damping: 20 }}
+              >
+                <OfferPhoto src={item.images[0]} alt={item.name} />
+                {center && item.discountPercent ? (
+                  <span className="absolute left-0 top-[6%] rounded-full bg-white px-3 py-1.5 text-sm font-bold" style={{ color: SALE_RED }}>
+                    -{item.discountPercent}%
+                  </span>
                 ) : null}
-              </div>
+              </motion.button>
             </motion.div>
           );
         })}
-
-        {total > 1 && (
-          <>
-            <button
-              onClick={() => goTo(active - 1)}
-              aria-label="Producto anterior"
-              className="absolute left-1 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center hover:scale-105 transition-transform"
-              style={{ color: OLIVE }}
-            >
-              <ChevronLeft className="w-4 h-4" strokeWidth={2} />
-            </button>
-            <button
-              onClick={() => goTo(active + 1)}
-              aria-label="Siguiente producto"
-              className="absolute right-1 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center hover:scale-105 transition-transform"
-              style={{ color: OLIVE }}
-            >
-              <ChevronRight className="w-4 h-4" strokeWidth={2} />
-            </button>
-          </>
-        )}
       </div>
 
-      {/* Nombre y precio del producto del centro */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={current.id}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.25 }}
-          className="mt-2 flex flex-col items-center text-center px-4"
+      {/* Nombre, precio y compra sobre el rojo */}
+      <div className="relative z-20 flex flex-col items-center px-3 pb-6 pt-4 text-center text-white">
+        <p
+          className="flex min-h-[2.6em] items-center uppercase leading-snug"
+          style={{ fontWeight: 300, fontSize: Math.max(13, 19 * s), letterSpacing: '0.24em' }}
         >
-          <p className="mb-2 text-[15px] md:text-[18px] font-medium uppercase tracking-wide text-stone-900 leading-snug">
-            {current.name}
-          </p>
-          <div className="flex items-baseline justify-center gap-3">
-            {current.originalPriceValue ? (
-              <span className="text-[15px] md:text-[17px] font-semibold text-stone-400 line-through">
-                ${formatPrice(current.originalPriceValue)}
-              </span>
-            ) : null}
-            <span className="text-[28px] md:text-[36px] font-extrabold leading-none text-[#0F6B3A]">
-              ${current.price}
-            </span>
-          </div>
-        </motion.div>
-      </AnimatePresence>
-
-      {total > 1 && (
-        <div className="flex items-center justify-center gap-2 mt-6">
-          {products.map((item, index) => (
-            <button
-              key={item.id}
-              onClick={() => goTo(index)}
-              aria-label={`Ver ${item.name}`}
-              className="h-1.5 rounded-full transition-all"
-              style={{
-                width: index === active ? 20 : 6,
-                backgroundColor: index === active ? OLIVE : '#D8D3C8',
-              }}
-            />
-          ))}
+          {current.name}
+        </p>
+        <p className="flex items-baseline gap-3 leading-none" style={{ fontWeight: 600, fontSize: view.mobile ? 40 : Math.max(36, 56 * s) }}>
+          {current.originalPriceValue ? (
+            <span className="text-lg line-through opacity-70">${formatPrice(current.originalPriceValue)}</span>
+          ) : null}
+          ${current.price}
+        </p>
+        <div className="mt-4 flex items-center justify-center" style={{ gap: view.mobile ? 8 : 80 * s }}>
+          <button type="button" aria-label="Producto anterior" onClick={() => setStep(c => c - 1)} className={arrowClass} style={{ width: arrowSize, height: arrowSize }}>
+            <ChevronLeft className="h-5 w-5" strokeWidth={1.5} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onAdd(current)}
+            className="whitespace-nowrap rounded-full bg-white px-5 py-4 uppercase transition-transform hover:scale-[1.03] sm:px-9"
+            style={{ color: '#0F6B3A', fontSize: view.mobile ? 12 : 14, letterSpacing: '0.14em' }}
+          >
+            Añadir al carrito
+          </button>
+          <button type="button" aria-label="Siguiente producto" onClick={() => setStep(c => c + 1)} className={arrowClass} style={{ width: arrowSize, height: arrowSize }}>
+            <ChevronRight className="h-5 w-5" strokeWidth={1.5} />
+          </button>
         </div>
-      )}
+        <a href="#catalogo" className="mt-4 text-[15px] hover:underline" style={{ fontWeight: 300 }}>
+          Ver catálogo completo →
+        </a>
+      </div>
     </div>
   );
 }
@@ -938,60 +956,28 @@ export function PowerProducts({ onLoginRequired }: { onLoginRequired?: () => voi
   };
 
   return (
-    <section id="productos" className="py-20 bg-white">
-      <div className="max-w-[1400px] mx-auto px-6 md:px-10 lg:px-14">
-
-        {/* Encabezado */}
-        <motion.div
-          initial={{ opacity: 0, y: 22 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 mb-10"
-        >
-          <div>
-            <p className="text-[9px] tracking-[0.38em] uppercase text-stone-400 font-medium mb-3">
-              Black Friday · Ofertas
-            </p>
-            <h2
-              className="text-4xl md:text-5xl font-light text-stone-900 leading-tight"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              Se acerca{' '}
-              <span className="font-semibold text-stone-950">Black Friday</span>
-              <br className="hidden sm:block" />{' '}
-              <em style={{ fontStyle: 'italic', color: '#E0103F' }}>y Juhnios lo sabe</em>
-            </h2>
-          </div>
-          <motion.a
-            href="#catalogo"
-            whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-            className="self-start sm:self-auto flex-shrink-0 flex items-center gap-2 px-5 py-2.5 border border-stone-300 text-stone-700 text-[11px] tracking-wide font-medium rounded-full hover:border-stone-700 transition-all whitespace-nowrap"
-          >
-            Ver catálogo completo →
-          </motion.a>
-        </motion.div>
-
-        {isLoading ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-            {Array.from({ length: 3 }, (_, i) => <ProductCardSkeleton key={i} index={i} />)}
-          </div>
-        ) : offerProducts.length > 0 ? (
-          <OffersCarousel products={offerProducts} onView={setViewProduct} />
-        ) : null}
-
-        {!isLoading && loadError && (
-          <div className="mt-8 rounded-xl border border-rose-100 bg-rose-50 px-5 py-4 text-sm text-rose-700">
-            {loadError}
-          </div>
-        )}
-
-        {!isLoading && !loadError && offerProducts.length === 0 && (
-          <div className="mt-8 rounded-xl border border-stone-100 bg-white px-5 py-4 text-sm text-stone-500">
-            Aún no hay productos en oferta.
-          </div>
-        )}
+    <section id="productos" className="relative overflow-hidden bg-white pt-8 md:pt-10">
+      <div className="px-3 text-center">
+        <p className="uppercase text-stone-500" style={{ fontSize: 'clamp(12px, 1.1vw, 16px)', letterSpacing: '0.38em' }}>
+          Navidad
+        </p>
+        <h2 className="mt-3 text-stone-900" style={{ fontSize: 'clamp(30px, min(4.6vw, 8vh), 66px)', lineHeight: 1.15 }}>
+          Tu cabello <br className="md:hidden" />
+          <em style={{ fontStyle: 'italic', color: SALE_RED }}>lo estaba esperando</em>
+        </h2>
       </div>
+
+      {isLoading ? (
+        <div className="mx-auto my-10 h-[380px] w-48 animate-pulse rounded-3xl bg-stone-100" />
+      ) : offerProducts.length > 0 ? (
+        <div className="mt-5">
+          <OffersCarousel products={offerProducts} onView={setViewProduct} onAdd={handleAddToCart} />
+        </div>
+      ) : (
+        <p className="px-4 py-12 text-center text-sm text-stone-500">
+          {loadError ?? 'Aún no hay productos en oferta.'}
+        </p>
+      )}
 
       {/* Página de producto */}
       <AnimatePresence>

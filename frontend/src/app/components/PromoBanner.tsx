@@ -123,7 +123,7 @@ export function PromoBanner() {
           <div className="relative flex flex-col gap-6 px-6 py-7 md:flex-row md:items-center md:justify-between md:px-10 lg:px-12">
             <div className="min-w-0">
               <p className="mb-2 text-[13px] md:text-[15px] font-bold uppercase tracking-[0.04em] text-[#C9A96A]">
-                Black Friday
+                Navidad
               </p>
               <p className="text-[34px] md:text-[48px] font-bold leading-none tracking-tight">
                 <span className="text-[#C9A96A]">{discountAmount}</span>{' '}

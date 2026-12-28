@@ -67,7 +67,7 @@ function PublicSite({ onLoginClick }: { onLoginClick: () => void }) {
         {/* Trust bar */}
         <ShippingInfo />
 
-        <VideoRodillo />
+        <VideoRodillo onLoginRequired={onLoginClick} />
 
         {/* Featured products — card grid */}
         <PowerProducts onLoginRequired={onLoginClick} />

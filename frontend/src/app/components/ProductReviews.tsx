@@ -1,162 +1,140 @@
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Check, Quote, Star } from 'lucide-react';
 
-interface Review {
-  id: number;
-  name: string;
-  city: string;
-  rating: number;
-  comment: string;
-  verified: boolean;
-  date: string;
-  timeline: string;
-  productsUsed: string[];
-  result: string;
-}
+import { getAllProducts, type Product } from '../services/products.service';
+import { getRecentReviews, type ProductReview } from '../services/reviews.service';
+import { getCardTint, getPrettyName } from '../utils/productDisplay';
 
 const OLIVE = '#2D3A1F';
 
-const reviews: Review[] = [
+/* Productos que se muestran mientras no haya opiniones de clientes. Los textos
+   son descripción de la marca: no se presentan como opinión de nadie. */
+const FEATURED = [
   {
-    id: 1,
-    name: 'María González',
-    city: 'Bogotá',
-    rating: 5,
-    comment: 'Mi cabello quedó más suave desde la primera semana. Me gustó que no lo deja pesado y el brillo se nota bastante.',
-    verified: true,
-    date: 'Hace 2 días',
-    timeline: '30 días de uso',
-    productsUsed: ['Aceite de Romero', 'Tratamiento Keratina'],
-    result: 'Más brillo y menos frizz',
+    slug: 'acondicionador-capilar-cebolla-089',
+    text: 'Con keratina y extracto de cebolla, sin sulfatos ni parabenos. En sobres para llevar tu rutina a donde vayas.',
   },
   {
-    id: 2,
-    name: 'Andrea Ramírez',
-    city: 'Medellín',
-    rating: 5,
-    comment: 'Lo compré para mi rutina de caída y me ha funcionado muy bien. La textura se siente limpia y rinde mucho.',
-    verified: true,
-    date: 'Hace 5 días',
-    timeline: '45 días de uso',
-    productsUsed: ['Aceite de Cebolla', 'Silicona de Lino'],
-    result: 'Rutina más constante',
+    slug: 'acondicionador-capilar-romero-090',
+    text: 'Romero, quina y keratina en un acondicionador sin sulfatos ni parabenos, con un aroma que se queda contigo.',
   },
   {
-    id: 3,
-    name: 'Carolina Pérez',
-    city: 'Cali',
-    rating: 5,
-    comment: 'El aroma es agradable, el empaque llegó perfecto y se siente como producto de salón. Volvería a comprar.',
-    verified: true,
-    date: 'Hace 1 semana',
-    timeline: '21 días de uso',
-    productsUsed: ['Aceite de Romero'],
-    result: 'Suavidad visible',
+    slug: 'crema-para-peinar-095',
+    text: 'Crema para peinar de cebolla con aminoácidos y acondicionadores, para el último paso de tu rutina.',
   },
 ];
 
-function RatingStars({ rating, size = 'h-4 w-4' }: { rating: number; size?: string }) {
-  return (
-    <div className="flex items-center gap-0.5" aria-label={`${rating} de 5 estrellas`}>
-      {[...Array(5)].map((_, index) => (
-        <Star
-          key={index}
-          className={`${size} ${index < rating ? 'fill-amber-400 text-amber-400' : 'fill-stone-200 text-stone-200'}`}
-          strokeWidth={0}
-        />
-      ))}
-    </div>
-  );
+interface Card {
+  key: string;
+  product: Product;
+  text: string;
+  review?: ProductReview;
+}
+
+function openProduct(slug: string) {
+  window.history.pushState({}, '', `/?producto=${slug}#catalogo`);
+  window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
 export function ProductReviews() {
-  const averageRating = reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length;
+  const [products, setProducts] = useState<Product[]>([]);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+    getAllProducts()
+      .then((all) => { if (mounted) setProducts(all); })
+      .catch(() => undefined);
+    getRecentReviews()
+      .then((all) => { if (mounted) setReviews(all); })
+      .catch(() => undefined);
+    return () => { mounted = false; };
+  }, []);
+
+  // Opiniones reales con comentario, de productos que siguen a la venta.
+  const reviewCards: Card[] = reviews.flatMap((review) => {
+    const product = products.find((item) => item.id === review.product);
+    return product && review.comment.trim()
+      ? [{ key: review.id, product, text: review.comment, review }]
+      : [];
+  }).slice(0, 3);
+
+  const hasReviews = reviewCards.length > 0;
+  const cards: Card[] = hasReviews
+    ? reviewCards
+    : FEATURED.flatMap(({ slug, text }) => {
+        const product = products.find((item) => item.slug === slug);
+        return product ? [{ key: slug, product, text }] : [];
+      });
+
+  if (cards.length === 0) return null;
+
+  const average = reviews.reduce((sum, item) => sum + item.rating, 0) / (reviews.length || 1);
 
   return (
-    <section id="resenas" className="bg-[#F7F5F1] px-4 py-16 md:px-8 lg:px-14">
-      <div className="mx-auto max-w-[1400px]">
-        <div className="mb-9 grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
-          <div>
-            <div className="mb-4 flex items-center gap-3">
-              <div className="h-px w-8 bg-stone-300" />
-              <span className="text-[10px] font-semibold uppercase tracking-[0.32em] text-stone-500">
-                Reseñas verificadas
-              </span>
-            </div>
-            <h2
-              className="max-w-2xl text-4xl font-light leading-[0.96] text-stone-950 md:text-5xl"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              Lo que dicen quienes ya hicieron su ritual
-            </h2>
-          </div>
+    <section id="resenas" className="px-4 py-16 md:px-8 md:py-20" style={{ backgroundColor: '#F6F5F1' }}>
+      <div className="mx-auto max-w-[1300px]">
+        <h2
+          className="text-center leading-tight"
+          style={{ fontSize: 'clamp(32px, 4.4vw, 60px)', color: OLIVE }}
+        >
+          {hasReviews ? 'Lo que dicen nuestros clientes' : 'Favoritos de la casa'}
+        </h2>
+        <p
+          className="mt-4 text-center uppercase text-stone-500"
+          style={{ fontWeight: 300, fontSize: 'clamp(11px, 1.2vw, 15px)', letterSpacing: '0.24em' }}
+        >
+          {hasReviews
+            ? `★ ${average.toFixed(1)} de 5, según ${reviews.length} ${reviews.length === 1 ? 'opinión' : 'opiniones'}`
+            : '¿Ya los probaste? Cuéntanos qué tal te fue'}
+        </p>
 
-          <div className="rounded-2xl bg-white px-5 py-4 shadow-[0_18px_55px_rgba(28,25,23,0.08)]">
-            <div className="flex items-center gap-4">
-              <div>
-                <p className="text-3xl font-semibold leading-none text-stone-950">{averageRating.toFixed(1)}</p>
-                <RatingStars rating={Math.round(averageRating)} />
-              </div>
-              <div className="h-10 w-px bg-stone-100" />
-              <div>
-                <p className="text-[12px] font-semibold text-stone-800">{reviews.length} experiencias destacadas</p>
-                <p className="text-[11px] text-stone-400">Compras y rutinas verificadas</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          {reviews.map((review, index) => (
+        <div className="mt-10 grid gap-6 md:grid-cols-3">
+          {cards.map(({ key, product, text, review }, index) => (
             <motion.article
-              key={review.id}
+              key={key}
               initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-80px' }}
+              viewport={{ once: true }}
               transition={{ delay: index * 0.08, duration: 0.45 }}
-              className="flex min-h-[310px] flex-col rounded-2xl bg-white p-6 shadow-[0_16px_45px_rgba(28,25,23,0.07)] transition-transform duration-300 hover:-translate-y-0.5"
+              className="flex flex-col overflow-hidden rounded-3xl bg-white"
             >
-              <div className="mb-5 flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div
-                    className="flex h-10 w-10 items-center justify-center rounded-full text-[12px] font-bold text-white"
-                    style={{ backgroundColor: OLIVE }}
-                  >
-                    {review.name.split(' ').map(part => part[0]).slice(0, 2).join('')}
-                  </div>
-                  <div>
-                    <p className="text-[13px] font-semibold text-stone-900">{review.name}</p>
-                    <p className="text-[11px] text-stone-400">{review.city} · {review.date}</p>
-                  </div>
-                </div>
-                <Quote className="h-5 w-5 text-stone-200" strokeWidth={1.5} />
+              <div className="h-[260px] p-7 md:h-[310px]" style={{ backgroundColor: getCardTint(product.name) }}>
+                <img
+                  src={product.primary_image || product.image_url}
+                  alt={product.name}
+                  loading="lazy"
+                  className="h-full w-full object-contain mix-blend-multiply brightness-105"
+                />
               </div>
 
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <RatingStars rating={review.rating} size="h-3.5 w-3.5" />
-                {review.verified && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
-                    <Check className="h-3 w-3" strokeWidth={2} />
-                    Verificada
-                  </span>
+              <div className="flex flex-1 flex-col p-6 md:p-8">
+                {review && (
+                  <p className="mb-4 text-xl tracking-[0.2em]" aria-label={`${review.rating} de 5 estrellas`}>
+                    <span className="text-amber-400">{'★'.repeat(review.rating)}</span>
+                    <span className="text-stone-200">{'★'.repeat(5 - review.rating)}</span>
+                  </p>
                 )}
-              </div>
+                <p className="text-[18px] leading-relaxed text-stone-700 md:text-[20px]" style={{ fontWeight: 300 }}>
+                  {review ? `“${text}”` : text}
+                </p>
 
-              <p className="mb-5 text-[13px] leading-relaxed text-stone-600">{review.comment}</p>
-
-              <div className="mt-auto space-y-3 border-t border-stone-100 pt-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-stone-400">Resultado</span>
-                  <span className="text-right text-[12px] font-semibold text-stone-800">{review.result}</span>
+                <div className="mt-auto pt-8">
+                  {review && (
+                    <p className="uppercase text-stone-900" style={{ fontSize: 13, letterSpacing: '0.14em' }}>
+                      {review.userName}
+                    </p>
+                  )}
+                  <p className="mt-1 text-[14px] text-stone-500">{getPrettyName(product.name)}</p>
+                  <button
+                    type="button"
+                    onClick={() => openProduct(product.slug)}
+                    className="mt-5 w-full rounded-full px-6 py-4 uppercase text-white transition-opacity hover:opacity-85"
+                    style={{ backgroundColor: OLIVE, fontSize: 13, letterSpacing: '0.14em' }}
+                  >
+                    Comprar producto
+                  </button>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {review.productsUsed.map(product => (
-                    <span key={product} className="rounded-full bg-stone-100 px-2.5 py-1 text-[10.5px] font-medium text-stone-600">
-                      {product}
-                    </span>
-                  ))}
-                </div>
-                <p className="text-[11px] text-stone-400">{review.timeline}</p>
               </div>
             </motion.article>
           ))}

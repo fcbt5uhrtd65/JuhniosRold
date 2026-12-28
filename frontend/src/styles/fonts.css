@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&family=Jost:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,800;1,6..96,500;1,6..96,800&family=Jost:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap');
 
 /* Página pública: Bodoni Moda para títulos y Jost para el resto. */
 :root {
@@ -16,18 +16,32 @@ html {
   font-family: var(--font-body);
 }
 
-* {
+/* Panel de administración: se ve igual que antes. */
+html.panel * {
   letter-spacing: -0.02em;
 }
 
-h1, h2, h3, h4, h5, h6 {
+html.panel :is(h1, h2, h3, h4, h5, h6) {
   font-family: var(--font-body);
   letter-spacing: -0.04em;
   font-weight: 300;
 }
 
-html:not(.panel) :is(h1, h2, h3, h4, h5, h6) {
+/* Página pública: mismo estilo que la sección de aromas. Sin reglas sobre `*`,
+   para que funcione el espaciado de letras de cada texto (tracking-*). */
+html:not(.panel) :is(h1, h2, h3) {
+  font-family: var(--font-display);
+  font-weight: 500;
   letter-spacing: -0.01em;
+}
+
+html:not(.panel) :is(h1, h2, h3) :is(span, em, strong) {
+  font-weight: inherit;
+}
+
+html:not(.panel) :is(h4, h5, h6) {
+  font-family: var(--font-body);
+  font-weight: 400;
 }
 
 .font-serif {

@@ -95,3 +95,11 @@ export async function updateProductReview(
 export async function deleteProductReview(reviewId: string): Promise<void> {
   await api.delete(`${REVIEWS_PATH}${reviewId}/`);
 }
+
+/** Las opiniones más recientes de todos los productos (consulta pública). */
+export async function getRecentReviews(): Promise<ProductReview[]> {
+  const res = await publicApi.get<PaginatedResponse<BackendReview>>(
+    `${REVIEWS_PATH}?ordering=-created_at&page_size=100`,
+  );
+  return (res.data?.results ?? []).map(normalizeReview);
+}

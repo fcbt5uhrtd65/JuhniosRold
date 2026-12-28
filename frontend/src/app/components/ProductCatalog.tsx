@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import {
-  Search, SlidersHorizontal, Grid, List,
-  Heart, Eye, ShoppingBag, Share2,
-  Package, Star, X, ChevronLeft, ChevronRight,
-  Minus, Plus, ChevronUp, ChevronDown, Truck, ShieldCheck, Leaf,
-} from 'lucide-react';
+import { Search, Heart, Eye, ShoppingBag, Share2, Package, Star, X, ChevronLeft, ChevronRight, Minus, Plus, ChevronUp, ChevronDown, Truck, ShieldCheck, Leaf } from 'lucide-react';
 
 import { useCart } from '../contexts/CartContext';
 import { useSearch } from '../contexts/SearchContext';
@@ -31,11 +26,10 @@ import {
 import { forceBodyScrollUnlock, useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { NavigationBar } from './NavigationBar';
 
+import { getCardTint, getPrettyName, getPrettySize } from '../utils/productDisplay';
+
 const OLIVE = '#2D3A1F';
 
-type ViewMode = 'grid' | 'list';
-type PriceRange = 'all' | 'low' | 'mid' | 'high';
-type CollectionFilter = 'all' | 'featured' | 'recent';
 type CatalogBadge = 'nuevo' | 'destacado' | 'oferta';
 type ProductGalleryItem = {
   src: string;
@@ -46,6 +40,7 @@ type ProductGalleryItem = {
 const FALLBACK_IMAGE =
   'https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?w=900&q=80';
 const PRODUCTS_PER_PAGE = 6;
+const PAGE_SLIDE_MS = 6000;
 const INITIAL_PRODUCTS_LIMIT = 24;
 const FULL_PRODUCTS_LIMIT = 100;
 const PRODUCT_LINK_PARAM = 'producto';
@@ -988,125 +983,6 @@ interface ProductCatalogProps {
   onLoginRequired?: () => void;
 }
 
-/* ── Fila de productos que se desplaza sola (solo diseño) ──
-   Avanza despacio y en bucle; se pausa al pasar el mouse o tocarla, y se puede
-   mover con el dedo, el trackpad o las flechas. Si los productos caben en
-   pantalla, no se mueve. Respeta "reducir movimiento" del sistema. */
-const AUTO_SCROLL_SPEED = 0.45; // px por cuadro (~27 px/s)
-
-function AutoScrollRow({ children }: { children: React.ReactNode }) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const groupRef = useRef<HTMLDivElement>(null);
-  const posRef = useRef(0);
-  const pausedRef = useRef(false);
-  const resumeTimer = useRef<number | null>(null);
-  const [loop, setLoop] = useState(false);
-
-  // ¿Hace falta moverse? Solo si los productos no caben en el ancho visible.
-  useEffect(() => {
-    const track = trackRef.current;
-    const group = groupRef.current;
-    if (!track || !group) return;
-    const measure = () => setLoop(group.scrollWidth > track.clientWidth + 8);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(track);
-    observer.observe(group);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const track = trackRef.current;
-    if (!track || !loop) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    let frame = 0;
-    posRef.current = track.scrollLeft;
-    const step = () => {
-      const group = groupRef.current;
-      if (group && !pausedRef.current && !document.hidden) {
-        // Si el usuario movió la fila a mano, continuamos desde ahí.
-        if (Math.abs(track.scrollLeft - posRef.current) > 2) posRef.current = track.scrollLeft;
-        posRef.current += AUTO_SCROLL_SPEED;
-        const half = group.offsetWidth; // ancho de un juego completo de cards
-        if (posRef.current >= half) posRef.current -= half;
-        track.scrollLeft = posRef.current;
-      }
-      frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [loop]);
-
-  useEffect(() => () => {
-    if (resumeTimer.current) window.clearTimeout(resumeTimer.current);
-  }, []);
-
-  const pause = () => {
-    pausedRef.current = true;
-    if (resumeTimer.current) window.clearTimeout(resumeTimer.current);
-  };
-  const resumeSoon = (ms = 2500) => {
-    if (resumeTimer.current) window.clearTimeout(resumeTimer.current);
-    resumeTimer.current = window.setTimeout(() => {
-      pausedRef.current = false;
-      if (trackRef.current) posRef.current = trackRef.current.scrollLeft;
-    }, ms);
-  };
-  const nudge = (dir: 1 | -1) => {
-    const track = trackRef.current;
-    if (!track) return;
-    pause();
-    track.scrollBy({ left: dir * Math.min(track.clientWidth * 0.8, 560), behavior: 'smooth' });
-    resumeSoon(3500);
-  };
-
-  return (
-    <div className="relative group/row">
-      <div className="pointer-events-none absolute left-0 top-0 bottom-0 z-10 w-10 bg-gradient-to-r from-white to-transparent" />
-      <div className="pointer-events-none absolute right-0 top-0 bottom-0 z-10 w-10 bg-gradient-to-l from-white to-transparent" />
-
-      {loop && (
-        <>
-          <button
-            type="button"
-            onClick={() => nudge(-1)}
-            aria-label="Anteriores"
-            className="hidden md:flex absolute left-1 top-1/2 -translate-y-1/2 z-20 h-10 w-10 items-center justify-center rounded-full bg-white shadow-md opacity-0 group-hover/row:opacity-100 transition-opacity hover:scale-105"
-            style={{ color: OLIVE }}
-          >
-            <ChevronLeft className="h-4 w-4" strokeWidth={2} />
-          </button>
-          <button
-            type="button"
-            onClick={() => nudge(1)}
-            aria-label="Siguientes"
-            className="hidden md:flex absolute right-1 top-1/2 -translate-y-1/2 z-20 h-10 w-10 items-center justify-center rounded-full bg-white shadow-md opacity-0 group-hover/row:opacity-100 transition-opacity hover:scale-105"
-            style={{ color: OLIVE }}
-          >
-            <ChevronRight className="h-4 w-4" strokeWidth={2} />
-          </button>
-        </>
-      )}
-
-      <div
-        ref={trackRef}
-        onMouseEnter={pause}
-        onMouseLeave={() => resumeSoon(400)}
-        onTouchStart={pause}
-        onTouchEnd={() => resumeSoon()}
-        onWheel={() => { pause(); resumeSoon(); }}
-        onFocusCapture={pause}
-        onBlurCapture={() => resumeSoon()}
-        className="flex overflow-x-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        <div ref={groupRef} className="flex gap-4 pr-4 flex-shrink-0">{children}</div>
-        {/* Copia para el bucle continuo (solo cuando la fila se mueve). */}
-        {loop && <div className="flex gap-4 pr-4 flex-shrink-0" aria-hidden="true">{children}</div>}
-      </div>
-    </div>
-  );
-}
-
 export function ProductCatalog({ onLoginRequired }: ProductCatalogProps = {}) {
   const { addItem } = useCart();
   const { searchQuery: globalSearchQuery } = useSearch();
@@ -1117,11 +993,7 @@ export function ProductCatalog({ onLoginRequired }: ProductCatalogProps = {}) {
   const [products, setProducts]           = useState<CatalogProduct[]>([]);
   const [activeCategory, setActiveCategory] = useState('all');
   const [localSearchQuery, setLocalSearchQuery] = useState('');
-  const [viewMode, setViewMode]           = useState<ViewMode>('grid');
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
-  const [priceRange, setPriceRange]       = useState<PriceRange>('all');
-  const [collectionFilter, setCollectionFilter] = useState<CollectionFilter>('all');
-  const [showFilters, setShowFilters]     = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<CatalogProduct | null>(null);
   const [isLoading, setIsLoading]         = useState(true);
   const [error, setError]                 = useState<string | null>(null);
@@ -1257,7 +1129,6 @@ export function ProductCatalog({ onLoginRequired }: ProductCatalogProps = {}) {
       if (!categoryId) return;
       setActiveCategory(categoryId);
       setLocalSearchQuery('');
-      setShowFilters(false);
       sessionStorage.removeItem('catalogCategoryId');
       sessionStorage.removeItem('catalogCategoryName');
     };
@@ -1282,7 +1153,7 @@ export function ProductCatalog({ onLoginRequired }: ProductCatalogProps = {}) {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [activeCategory, collectionFilter, localSearchQuery, priceRange]);
+  }, [activeCategory, localSearchQuery]);
 
   const categoryDescendantIds = useMemo(() => {
     const childrenByParent = new Map<string, string[]>();
@@ -1313,19 +1184,9 @@ export function ProductCatalog({ onLoginRequired }: ProductCatalogProps = {}) {
         product.category_name.toLowerCase().includes(q) ||
         product.description.toLowerCase().includes(q) ||
         getProductSizes(product).some(s => s.toLowerCase().includes(q));
-      const price = product.price ?? 0;
-      const matchPrice =
-        priceRange === 'all' ? true :
-        priceRange === 'low' ? price < 25000 :
-        priceRange === 'mid' ? price >= 25000 && price < 100000 :
-        price >= 100000;
-      const matchCol =
-        collectionFilter === 'all' ? true :
-        collectionFilter === 'featured' ? product.is_featured :
-        isRecentProduct(product.created_at);
-      return matchCat && matchSearch && matchPrice && matchCol;
+      return matchCat && matchSearch;
     });
-  }, [activeCategory, categoryDescendantIds, collectionFilter, localSearchQuery, priceRange, products]);
+  }, [activeCategory, categoryDescendantIds, localSearchQuery, products]);
 
   const totalPages = Math.max(1, Math.ceil(currentProducts.length / PRODUCTS_PER_PAGE));
   const paginatedProducts = useMemo(() => {
@@ -1353,6 +1214,40 @@ export function ProductCatalog({ onLoginRequired }: ProductCatalogProps = {}) {
       setCurrentPage(totalPages);
     }
   }, [currentPage, totalPages]);
+
+  /* Las páginas avanzan solas. Se detienen mientras la persona mira de cerca
+     (mouse encima, dedo, teclado), busca o tiene un producto abierto. */
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [gridInView, setGridInView] = useState(false);
+  // La cuadrícula aparece cuando terminan de cargar los productos: ahí se observa.
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const observer = new IntersectionObserver(([entry]) => setGridInView(entry.isIntersecting), { threshold: 0.4 });
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [isLoading, error]);
+  const [isHolding, setIsHolding] = useState(false);
+  const [gridHeight, setGridHeight] = useState(0);
+  const holdTimer = useRef<number | null>(null);
+
+  const hold = (value: boolean) => {
+    if (holdTimer.current) window.clearTimeout(holdTimer.current);
+    setIsHolding(value);
+  };
+
+  useEffect(() => {
+    if (!gridInView || isHolding || quickViewProduct || localSearchQuery || totalPages < 2) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setTimeout(() => {
+      // Se conserva la altura para que lo de abajo no salte al cambiar de página.
+      setGridHeight(height => Math.max(height, gridRef.current?.offsetHeight ?? 0));
+      setCurrentPage(page => (page >= totalPages ? 1 : page + 1));
+    }, PAGE_SLIDE_MS);
+    return () => window.clearTimeout(timer);
+  }, [currentPage, gridInView, isHolding, localSearchQuery, quickViewProduct, totalPages]);
+
+  useEffect(() => { setGridHeight(0); }, [activeCategory, localSearchQuery]);
 
   const handleAddToCart = async (product: CatalogProduct, closeModal?: boolean) => {
     if (!currentUser) {
@@ -1395,517 +1290,216 @@ export function ProductCatalog({ onLoginRequired }: ProductCatalogProps = {}) {
     writeProductUrl(quickViewProduct, 'replace', variant?.id);
   };
 
-  /* Filas por categoría: una por categoría principal, con los productos ya
-     filtrados por búsqueda/filtros. Los productos de subcategorías van en la
-     fila de su categoría principal. */
-  const categoryGroups = useMemo(() => {
-    const byId = new Map(categories.map(c => [c.id, c]));
-    const rootOf = (id: string): string => {
-      let current = byId.get(id);
-      const seen = new Set<string>();
-      while (current?.parent && byId.has(current.parent) && !seen.has(current.id)) {
-        seen.add(current.id);
-        current = byId.get(current.parent);
-      }
-      return current?.id ?? id;
-    };
-    const groups = new Map<string, { id: string; name: string; products: CatalogProduct[] }>();
-    for (const product of currentProducts) {
-      const rootId = rootOf(product.category_id);
-      const name = byId.get(rootId)?.name ?? product.category_name ?? 'Otros';
-      if (!groups.has(rootId)) groups.set(rootId, { id: rootId, name, products: [] });
-      groups.get(rootId)!.products.push(product);
-    }
-    return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
-  }, [categories, currentProducts]);
+  /* Menú lateral: categorías principales que tienen al menos un producto. */
+  const menuCategories = useMemo(() => [
+    { id: 'all', name: 'Todos' },
+    ...categories.filter(category => {
+      if (category.parent) return false;
+      const ids = categoryDescendantIds.get(category.id);
+      return products.some(product => ids?.has(product.category_id));
+    }),
+  ], [categories, categoryDescendantIds, products]);
 
-  /* Dibuja una card de producto (misma card de siempre) para la vista
-     cuadrícula, la vista lista o las filas por categoría. */
-  const renderProductCard = (product: CatalogProduct, index: number, mode: 'grid' | 'list') => {
-                const sizes  = getProductSizes(product);
-                const badge  = getProductBadge(product);
-                const saved  = isProductSaved(product.id);
-                const selSize = selectedSizes[product.id] ?? sizes[0];
-                const selVariant = product.variants.find(v => v.presentation === selSize) ?? product.variants[0];
-                const originalPrice = getProductOriginalPrice(product, selVariant);
-                const displayedPrice = getDisplayedPrice(product, selVariant);
-                const hasSelectedDiscount = getDiscountedPrice(product, selVariant) !== null;
-                const availableQty = selVariant?.available_quantity ?? null;
-                const minimumQty = selVariant?.minimum_quantity ?? 0;
-                const isLowStock = availableQty !== null && availableQty > 0 && availableQty <= minimumQty;
-                const isOutOfStock = availableQty !== null && availableQty <= 0;
+  const renderProductCard = (product: CatalogProduct, index: number) => {
+    const sizes = getProductSizes(product);
+    const badge = getProductBadge(product);
+    const saved = isProductSaved(product.id);
+    const selSize = selectedSizes[product.id] ?? sizes[0];
+    const selVariant = product.variants.find(v => v.presentation === selSize) ?? product.variants[0];
+    const originalPrice = getProductOriginalPrice(product, selVariant);
+    const displayedPrice = getDisplayedPrice(product, selVariant);
+    const hasSelectedDiscount = getDiscountedPrice(product, selVariant) !== null;
+    const availableQty = selVariant?.available_quantity ?? null;
+    const minimumQty = selVariant?.minimum_quantity ?? 0;
+    const isLowStock = availableQty !== null && availableQty > 0 && availableQty <= minimumQty;
+    const isOutOfStock = availableQty !== null && availableQty <= 0;
+    const open = () => openProduct(product, 'push', selVariant?.id);
 
-                if (mode === 'list') {
-                  return (
-                    <motion.div
-                      key={product.id}
-                      initial={{ opacity: 0, x: -8 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: index * 0.03 }}
-                      whileTap={{ scale: 0.99 }}
-                      onClick={() => openProduct(product, 'push', selVariant?.id)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProduct(product, 'push', selVariant?.id); } }}
-                      className="group flex gap-4 bg-white rounded-2xl p-4 shadow-[0_12px_34px_rgba(28,25,23,0.06)] hover:shadow-[0_18px_48px_rgba(28,25,23,0.09)] active:bg-stone-50/60 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-200 touch-manipulation"
-                    >
-                      <div className="w-24 h-24 rounded-xl overflow-hidden bg-white flex-shrink-0 relative">
-                        <motion.img
-                          whileHover={{ scale: 1.06 }} transition={{ duration: 0.4 }}
-                          src={getProductImage(product, selVariant)} alt={product.name}
-                          className="w-full h-full object-contain p-3"
-                          loading={index < 2 ? 'eager' : 'lazy'}
-                          decoding="async"
-                          fetchPriority={index < 2 ? 'high' : 'auto'}
-                        />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[9px] tracking-[0.22em] uppercase text-stone-400 mb-0.5">{product.category_name}</p>
-                        <h3 className="text-sm font-medium text-stone-900 mb-1 leading-snug">{product.name}</h3>
-                        <div className="flex items-center gap-1.5 mb-2">
-                          <Stars n={Math.round(product.rating_average ?? 0)} />
-                          <span className="text-[9px] text-stone-400">
-                            {product.rating_average !== null ? product.rating_average.toFixed(1) : 'Nuevo'}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {sizes.slice(0, 4).map(s => (
-                            <button key={s}
-                              onClick={e => { e.stopPropagation(); handleSelectSize(product.id, s); }}
-                              className={`px-2.5 py-0.5 text-[9px] rounded-full transition-colors ${
-                                selSize === s ? 'text-white' : 'bg-stone-100 text-stone-500 hover:bg-stone-200/70'
-                              }`}
-                              style={selSize === s ? { backgroundColor: OLIVE } : {}}
-                            >{s}</button>
-                          ))}
-                          {sizes.length > 4 && (
-                            <button
-                              onClick={e => { e.stopPropagation(); openProduct(product, 'push', selVariant?.id); }}
-                              className="px-2.5 py-0.5 text-[9px] rounded-full bg-stone-100 text-stone-500 hover:bg-stone-200/70 transition-colors"
-                              title="Ver todas las presentaciones"
-                            >+{sizes.length - 4}</button>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end justify-between gap-2 flex-shrink-0">
-                        {hasSelectedDiscount ? (
-                          <span className="flex flex-col items-end">
-                            <span className="text-[12px] font-semibold text-stone-400 line-through">
-                              {formatPrice(originalPrice, product.currency ?? 'COP')}
-                            </span>
-                            <span className="text-[19px] font-extrabold leading-tight text-[#0F6B3A]">
-                              {formatPrice(displayedPrice, product.currency ?? 'COP')}
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="text-base font-semibold text-stone-900">
-                            {formatPrice(displayedPrice, product.currency ?? 'COP')}
-                          </span>
-                        )}
-                        {isLowStock && !isOutOfStock && (
-                          <p className="text-[10px] font-semibold text-amber-600">¡Solo quedan {availableQty}!</p>
-                        )}
-                        {isOutOfStock && (
-                          <p className="text-[10px] font-semibold text-red-600">Agotado</p>
-                        )}
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={e => { e.stopPropagation(); openProduct(product, 'push', selVariant?.id); }}
-                            className="p-2 rounded-xl bg-stone-100 text-stone-500 hover:bg-stone-200/70 hover:text-stone-700 transition-all"
-                          >
-                            <Eye className="w-3.5 h-3.5" strokeWidth={1.5} />
-                          </button>
-                          <button
-                            onClick={e => { e.stopPropagation(); handleAddToCart(product); }}
-                            disabled={isOutOfStock}
-                            className="flex items-center gap-1.5 px-4 py-2 text-white text-[10px] tracking-wide font-medium rounded-xl transition-opacity hover:opacity-85 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
-                            style={{ backgroundColor: OLIVE }}
-                          >
-                            <ShoppingBag className="w-3 h-3" strokeWidth={1.5} />
-                            {isOutOfStock ? 'Agotado' : 'Añadir'}
-                          </button>
-                        </div>
-                      </div>
-                    </motion.div>
-                  );
-                }
+    return (
+      <motion.div
+        key={product.id}
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: index * 0.04, duration: 0.4 }}
+        onClick={open}
+        role="button"
+        tabIndex={0}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}
+        className="group flex min-w-0 cursor-pointer flex-col rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-300 touch-manipulation"
+      >
+        <div
+          className="relative aspect-square overflow-hidden rounded-2xl"
+          style={{ backgroundColor: getCardTint(product.name) }}
+        >
+          <img
+            src={getProductImage(product, selVariant)}
+            alt={product.name}
+            className="h-full w-full object-contain p-5 mix-blend-multiply brightness-105 transition-transform duration-500 group-hover:scale-105 sm:p-7"
+            loading={index < 3 ? 'eager' : 'lazy'}
+            decoding="async"
+          />
 
-                /* GRID CARD */
-                return (
-                  <motion.div
-                    key={product.id}
-                    initial={{ opacity: 0, y: 28 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.04, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                    whileTap={{ scale: 0.985 }}
-                    onClick={() => openProduct(product, 'push', selVariant?.id)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProduct(product, 'push', selVariant?.id); } }}
-                    className="group flex flex-col bg-white rounded-2xl overflow-hidden shadow-[0_12px_34px_rgba(28,25,23,0.06)] hover:shadow-[0_20px_54px_rgba(28,25,23,0.1)] active:bg-stone-50/60 transition-all duration-300 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-200 touch-manipulation"
-                  >
-                    {/* Imagen */}
-                    <div className="relative overflow-hidden bg-white aspect-[4/5]">
-                      <motion.img
-                        whileHover={{ scale: 1.06 }}
-                        transition={{ duration: 0.55 }}
-                        src={getProductImage(product, selVariant)}
-                        alt={product.name}
-                        className="w-full h-full object-contain p-4"
-                        loading={index < 2 ? 'eager' : 'lazy'}
-                        decoding="async"
-                        fetchPriority={index < 2 ? 'high' : 'auto'}
-                      />
+          {badge === 'oferta' && (
+            <span className="absolute left-3 top-3 rounded-full bg-[#E0103F] px-3 py-1.5 text-[11px] font-bold leading-none text-white">
+              {getDiscountPercentage(product) !== null ? `-${getDiscountPercentage(product)}% ` : ''}OFERTA
+            </span>
+          )}
 
-                      {/* Badge: solo se muestra cuando el producto está en oferta */}
-                      {badge === 'oferta' && (
-                        <div className="absolute top-3 left-3 z-10 flex items-baseline gap-1 px-3 py-1.5 md:px-3.5 rounded-full bg-[#E0103F] text-white shadow-md leading-none">
-                          {getDiscountPercentage(product) !== null && (
-                            <span className="text-[16px] md:text-[19px] font-extrabold tracking-tight">{`-${getDiscountPercentage(product)}%`}</span>
-                          )}
-                          <span className="text-[8px] md:text-[9px] font-bold tracking-wider">OFERTA</span>
-                        </div>
-                      )}
+          <button
+            type="button"
+            onClick={e => { e.stopPropagation(); handleToggleSave(product.id, product.name); }}
+            className={`absolute right-3 top-3 rounded-full p-2 shadow-sm transition-opacity ${
+              saved ? 'bg-rose-500 text-white' : 'bg-white text-stone-400 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100'
+            }`}
+            aria-label="Guardar"
+          >
+            <Heart className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} strokeWidth={1.5} />
+          </button>
+        </div>
 
-                      <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/0 p-2 opacity-0 pointer-events-none transition-all duration-300 group-hover:bg-black/15 group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:bg-black/15 group-focus-within:opacity-100 group-focus-within:pointer-events-auto">
-                        <motion.button
-                          whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
-                          onClick={e => { e.stopPropagation(); openProduct(product, 'push', selVariant?.id); }}
-                          className="p-2 md:p-3 bg-white rounded-full text-stone-700 shadow-md hover:bg-stone-50 transition-colors"
-                          aria-label="Vista rápida"
-                        >
-                          <Eye className="w-3.5 h-3.5 md:w-4 md:h-4" strokeWidth={1.5} />
-                        </motion.button>
-                        <motion.button
-                          whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
-                          onClick={e => { e.stopPropagation(); handleToggleSave(product.id, product.name); }}
-                          className={`p-2 md:p-3 rounded-full shadow-md transition-all ${
-                            saved ? 'bg-rose-500 text-white' : 'bg-white text-stone-400 hover:bg-stone-50'
-                          }`}
-                          aria-label="Guardar"
-                        >
-                          <Heart className={`w-3.5 h-3.5 md:w-4 md:h-4 ${saved ? 'fill-current' : ''}`} strokeWidth={1.5} />
-                        </motion.button>
-                      </div>
-                    </div>
+        <h3
+          className="mt-4 text-[16px] leading-snug text-stone-900 sm:text-[19px]"
+          style={{ fontFamily: 'var(--font-display)', fontWeight: 800 }}
+        >
+          {getPrettyName(product.name)}
+        </h3>
 
-                    {/* Info */}
-                    <div className="flex flex-col flex-1 p-3">
-                      <p className="text-[9px] tracking-[0.2em] uppercase text-stone-400 mb-1">
-                        {product.category_name}
-                      </p>
-                      <h3 className="text-[13.5px] font-medium text-stone-900 leading-snug mb-2">
-                        {product.name}
-                      </h3>
+        {sizes.length > 1 ? (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {sizes.map(size => (
+              <button
+                key={size}
+                type="button"
+                onClick={e => { e.stopPropagation(); handleSelectSize(product.id, size); }}
+                className={`rounded-full px-2.5 py-1 text-[11px] leading-none ${
+                  selSize === size ? 'text-white' : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
+                }`}
+                style={selSize === size ? { backgroundColor: OLIVE } : {}}
+              >
+                {getPrettySize(size)}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-1 text-[13px] text-stone-500">{getPrettySize(selSize ?? '')}</p>
+        )}
 
-                      {/* Stars */}
-                      <div className="flex items-center gap-1.5 mb-3">
-                        <Stars n={Math.round(product.rating_average ?? 0)} />
-                        <span className="text-[9px] text-stone-400">
-                          {product.rating_average !== null ? product.rating_average.toFixed(1) : 'Nuevo'}
-                        </span>
-                      </div>
+        {isOutOfStock && <p className="mt-1 text-[11px] font-semibold text-red-600">Agotado</p>}
+        {isLowStock && (
+          <p className="mt-1 text-[11px] font-semibold text-amber-600">¡Solo quedan {availableQty} unidades!</p>
+        )}
 
-                      {/* Tallas pill */}
-                      <div className="flex flex-wrap gap-1.5 mb-3">
-                        {sizes.slice(0, 4).map(s => (
-                          <button
-                            key={s}
-                            onClick={e => { e.stopPropagation(); handleSelectSize(product.id, s); }}
-                            className={`px-2.5 py-0.5 text-[9.5px] rounded-full transition-colors ${
-                              selSize === s ? 'text-white' : 'bg-stone-100 text-stone-500 hover:bg-stone-200/70'
-                            }`}
-                            style={selSize === s ? { backgroundColor: OLIVE } : {}}
-                          >
-                            {s}
-                          </button>
-                        ))}
-                        {sizes.length > 4 && (
-                          <button
-                            onClick={e => { e.stopPropagation(); openProduct(product, 'push', selVariant?.id); }}
-                            className="px-2.5 py-0.5 text-[9.5px] rounded-full bg-stone-100 text-stone-500 hover:bg-stone-200/70 transition-colors"
-                            title="Ver todas las presentaciones"
-                          >
-                            +{sizes.length - 4}
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Indicador de stock */}
-                      {isOutOfStock && (
-                        <p className="text-[10px] font-semibold text-red-600 mb-2">Agotado</p>
-                      )}
-                      {isLowStock && !isOutOfStock && (
-                        <p className="text-[10px] font-semibold text-amber-600 mb-2">
-                          ¡Solo quedan {availableQty} unidades!
-                        </p>
-                      )}
-
-                      {/* Precio + botón */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 mt-auto pt-3 border-t border-stone-100">
-                        {hasSelectedDiscount ? (
-                          <span className="flex flex-col">
-                            <span className="text-[12px] md:text-[13px] font-semibold text-stone-400 line-through">
-                              {formatPrice(originalPrice, product.currency ?? 'COP')}
-                            </span>
-                            <span className="text-[19px] md:text-[22px] font-extrabold leading-tight text-[#0F6B3A]">
-                              {formatPrice(displayedPrice, product.currency ?? 'COP')}
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="text-lg font-semibold text-stone-900">
-                            {formatPrice(displayedPrice, product.currency ?? 'COP')}
-                          </span>
-                        )}
-                        <motion.button
-                          whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}
-                          onClick={e => { e.stopPropagation(); handleAddToCart(product); }}
-                          disabled={isOutOfStock}
-                          className="flex items-center gap-1.5 px-3.5 py-2 text-white text-[10px] font-semibold rounded-xl opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto hover:opacity-85 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
-                          style={{ backgroundColor: OLIVE }}
-                        >
-                          {isOutOfStock ? 'Agotado' : 'Añadir al carrito'}
-                          {!isOutOfStock && <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px] font-bold leading-none flex-shrink-0">+</span>}
-                        </motion.button>
-                      </div>
-                    </div>
-                  </motion.div>
-                );
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+          <span className="flex flex-col">
+            {hasSelectedDiscount && (
+              <span className="text-[12px] text-stone-400 line-through">
+                {formatPrice(originalPrice, product.currency ?? 'COP')}
+              </span>
+            )}
+            <span
+              className="text-[18px] font-semibold text-stone-900 sm:text-[21px]"
+              style={hasSelectedDiscount ? { color: '#0F6B3A' } : {}}
+            >
+              {formatPrice(displayedPrice, product.currency ?? 'COP')}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={e => { e.stopPropagation(); handleAddToCart(product); }}
+            disabled={isOutOfStock}
+            className="rounded-full px-5 py-2.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
+            style={{ backgroundColor: OLIVE }}
+          >
+            {isOutOfStock ? 'Agotado' : 'Añadir'}
+          </button>
+        </div>
+      </motion.div>
+    );
   };
 
   return (
-    <section id="catalogo" className="py-20 bg-white">
-      <div className="max-w-[1400px] mx-auto px-6 md:px-10 lg:px-14">
+    <section id="catalogo" className="bg-white py-16 sm:py-20">
+      <div className="mx-auto max-w-[1180px] px-4 sm:px-6 md:px-10">
+        <div className="mb-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+          <h2
+            className="leading-tight text-stone-900"
+            style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'clamp(34px, 5vw, 52px)' }}
+          >
+            Todos los <em style={{ fontStyle: 'italic', color: OLIVE }}>productos</em>
+          </h2>
+          <input
+            type="search"
+            value={localSearchQuery}
+            onChange={e => setLocalSearchQuery(e.target.value)}
+            placeholder="Buscar productos"
+            aria-label="Buscar productos"
+            className="w-full rounded-full border border-stone-200 bg-white px-6 py-3 text-base text-stone-700 placeholder:text-stone-400 focus:border-stone-400 focus:outline-none sm:text-sm md:w-[340px]"
+          />
+        </div>
 
-        {/* ── HEADER editorial ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 28 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.65 }}
-          className="mb-12"
-        >
-          {/* Hero title */}
-          <div className="grid lg:grid-cols-[1fr_auto] gap-8 items-end mb-10">
-            <div>
-              <p className="text-[9px] tracking-[0.4em] uppercase text-stone-400 mb-4">
-                Catálogo completo
-              </p>
-              <h2
-                className="text-[56px] md:text-[72px] lg:text-[84px] font-light text-stone-900 leading-[0.92] tracking-tight"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                Todos los<br />
-                <em style={{ fontStyle: 'italic', color: OLIVE }}>productos</em>
-              </h2>
-            </div>
-            <p className="text-sm text-stone-400 leading-relaxed max-w-[240px] lg:mb-2">
-              Descubre nuestra línea completa de cuidado capilar natural.
-              Fórmulas efectivas, ingredientes conscientes y resultados que se sienten.
-            </p>
-          </div>
+        <div className="flex flex-col gap-8 md:flex-row md:gap-10">
+          {/* Categorías: columna en computador, fila deslizable en celular */}
+          <nav
+            aria-label="Categorías"
+            className="flex gap-2 overflow-x-auto [scrollbar-width:none] md:w-[160px] md:flex-shrink-0 md:flex-col md:overflow-visible [&::-webkit-scrollbar]:hidden"
+          >
+            {menuCategories.map(category => {
+              const selected = activeCategory === category.id;
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  onClick={() => setActiveCategory(category.id)}
+                  aria-pressed={selected}
+                  className={`flex-shrink-0 rounded-full px-5 py-3 text-left text-sm transition-colors ${
+                    selected ? 'text-white' : 'text-stone-800 hover:bg-stone-100'
+                  }`}
+                  style={selected ? { backgroundColor: OLIVE } : {}}
+                >
+                  {getPrettyName(category.name)}
+                </button>
+              );
+            })}
+          </nav>
 
-          {/* Barra búsqueda + controles */}
-          <div className="flex flex-col sm:flex-row gap-3 mb-7">
-            <div className="flex-1 relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-300" strokeWidth={1.3} />
-              <input
-                type="search"
-                value={localSearchQuery}
-                onChange={e => setLocalSearchQuery(e.target.value)}
-                placeholder="Buscar productos..."
-                className="w-full pl-11 pr-4 py-3 bg-white border border-stone-200 rounded-xl text-base sm:text-[13px] text-stone-700 placeholder:text-stone-300 focus:outline-none focus:border-stone-400 transition-colors"
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowFilters(!showFilters)}
-                className={`flex items-center gap-2 px-4 py-3 text-[11px] tracking-[0.12em] uppercase font-medium border rounded-xl transition-all ${
-                  showFilters
-                    ? 'text-white border-transparent'
-                    : 'border-stone-200 text-stone-500 hover:border-stone-400 bg-white'
-                }`}
-                style={showFilters ? { backgroundColor: OLIVE } : {}}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.5} />
-                Filtros
-              </button>
-              <div className="flex gap-1">
-                {(['grid', 'list'] as ViewMode[]).map(mode => (
-                  <button
-                    key={mode}
-                    onClick={() => setViewMode(mode)}
-                    className={`p-3 rounded-xl border transition-all ${
-                      viewMode === mode
-                        ? 'text-white border-transparent'
-                        : 'border-stone-200 text-stone-400 hover:border-stone-300 bg-white'
-                    }`}
-                    style={viewMode === mode ? { backgroundColor: OLIVE } : {}}
-                  >
-                    {mode === 'grid'
-                      ? <Grid className="w-4 h-4" strokeWidth={1.5} />
-                      : <List className="w-4 h-4" strokeWidth={1.5} />
-                    }
-                  </button>
+          <div className="min-w-0 flex-1">
+            {isLoading && (
+              <div className="grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i}>
+                    <div className="aspect-square animate-pulse rounded-2xl bg-stone-100" />
+                    <div className="mt-4 h-4 w-3/4 animate-pulse rounded bg-stone-100" />
+                    <div className="mt-3 h-4 w-1/3 animate-pulse rounded bg-stone-100" />
+                  </div>
                 ))}
               </div>
-            </div>
-          </div>
-
-          {/* Panel filtros desplegable */}
-          <AnimatePresence>
-            {showFilters && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                className="overflow-hidden mb-5"
-              >
-                <div className="grid sm:grid-cols-2 gap-6 p-6 bg-white rounded-2xl border border-stone-200">
-                  <div>
-                    <p className="text-[9px] tracking-[0.24em] uppercase text-stone-400 mb-3">Precio</p>
-                    <div className="flex flex-wrap gap-2">
-                      {[
-                        { value: 'all', label: 'Todos' },
-                        { value: 'low', label: '< $25k' },
-                        { value: 'mid', label: '$25k – $100k' },
-                        { value: 'high', label: '> $100k' },
-                      ].map(o => (
-                        <button key={o.value}
-                          onClick={() => setPriceRange(o.value as PriceRange)}
-                          className={`px-3.5 py-1.5 text-[11px] border rounded-lg transition-all ${
-                            priceRange === o.value
-                              ? 'text-white border-transparent'
-                              : 'border-stone-200 text-stone-500 hover:border-stone-400'
-                          }`}
-                          style={priceRange === o.value ? { backgroundColor: OLIVE } : {}}
-                        >
-                          {o.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-[9px] tracking-[0.24em] uppercase text-stone-400 mb-3">Colección</p>
-                    <div className="flex flex-wrap gap-2">
-                      {[
-                        { value: 'all', label: 'Todos' },
-                        { value: 'featured', label: 'Destacados' },
-                        { value: 'recent', label: 'Novedades' },
-                      ].map(o => (
-                        <button key={o.value}
-                          onClick={() => setCollectionFilter(o.value as CollectionFilter)}
-                          className={`px-3.5 py-1.5 text-[11px] border rounded-lg transition-all ${
-                            collectionFilter === o.value
-                              ? 'text-white border-transparent'
-                              : 'border-stone-200 text-stone-500 hover:border-stone-400'
-                          }`}
-                          style={collectionFilter === o.value ? { backgroundColor: OLIVE } : {}}
-                        >
-                          {o.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
             )}
-          </AnimatePresence>
 
-        </motion.div>
-
-        {/* ── SKELETON loading ── */}
-        {isLoading && (
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl overflow-hidden border border-stone-100">
-                <div className="aspect-[3/4] bg-stone-100 animate-pulse" />
-                <div className="p-4 space-y-3">
-                  <div className="h-2 w-16 bg-stone-100 animate-pulse rounded" />
-                  <div className="h-4 w-3/4 bg-stone-100 animate-pulse rounded" />
-                  <div className="h-3 w-24 bg-stone-100 animate-pulse rounded" />
-                </div>
+            {!isLoading && error && (
+              <div className="py-20 text-center">
+                <Package className="mx-auto mb-4 h-10 w-10 text-stone-300" strokeWidth={1} />
+                <p className="text-sm text-stone-400">{error}</p>
               </div>
-            ))}
-          </div>
-        )}
-
-        {/* ── ERROR ── */}
-        {!isLoading && error && (
-          <div className="text-center py-20">
-            <Package className="w-10 h-10 mx-auto mb-4 text-stone-300" strokeWidth={1} />
-            <p className="text-sm text-stone-400">{error}</p>
-          </div>
-        )}
-
-        {/* ── Resultado búsqueda ── */}
-        {!isLoading && !error && localSearchQuery && (
-          <p className="text-[11px] text-stone-400 mb-5">
-            {currentProducts.length} resultado{currentProducts.length !== 1 ? 's' : ''} para «{localSearchQuery}»
-          </p>
-        )}
-
-        {/* ── FILAS POR CATEGORÍA (vista cuadrícula) ── */}
-        {!isLoading && !error && viewMode === 'grid' && (
-          <div className="space-y-14">
-            {activeCategory !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setActiveCategory('all')}
-                className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500 hover:text-stone-900 transition-colors"
-              >
-                ← Ver todas las categorías
-              </button>
             )}
-            {categoryGroups.map(group => (
-              <section key={group.id}>
-                <div className="flex items-end justify-between gap-4 mb-5">
-                  <div>
-                    <p className="text-[10px] tracking-[0.34em] uppercase text-stone-400 mb-2">
-                      {group.products.length} producto{group.products.length !== 1 ? 's' : ''}
-                    </p>
-                    <h3
-                      className="text-[34px] sm:text-[44px] md:text-[56px] font-light leading-none text-stone-900"
-                      style={{ fontFamily: 'var(--font-display)' }}
-                    >
-                      {group.name}
-                    </h3>
-                  </div>
-                  <div className="hidden sm:block h-px flex-1 mb-3 bg-gradient-to-r from-stone-200 to-transparent" />
-                </div>
-                <AutoScrollRow>
-                  {group.products.map((product, index) => (
-                    <div key={product.id} className="w-[210px] sm:w-[235px] md:w-[260px] flex-shrink-0 flex">
-                      <div className="w-full [&>*]:h-full">{renderProductCard(product, index, 'grid')}</div>
-                    </div>
-                  ))}
-                </AutoScrollRow>
-              </section>
-            ))}
-          </div>
-        )}
 
-        {/* ── LISTA (igual que antes, con paginación) ── */}
-        {!isLoading && !error && viewMode === 'list' && (
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={`${activeCategory}-${viewMode}-${currentPage}`}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              className={viewMode === 'grid'
-                ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3'
-                : 'flex flex-col gap-3'
-              }
-            >
-              {paginatedProducts.map((product, index) => renderProductCard(product, index, viewMode))}
-            </motion.div>
-          </AnimatePresence>
-        )}
+            {!isLoading && !error && (
+              <div
+                ref={gridRef}
+                style={{ minHeight: gridHeight || undefined }}
+                onMouseEnter={() => hold(true)}
+                onMouseLeave={() => hold(false)}
+                onFocus={() => hold(true)}
+                onBlur={() => hold(false)}
+                onTouchStart={() => hold(true)}
+                onTouchEnd={() => { holdTimer.current = window.setTimeout(() => setIsHolding(false), 10000); }}
+                className="grid grid-cols-2 content-start gap-x-3 gap-y-10 sm:gap-x-5 lg:grid-cols-3"
+              >
+                {paginatedProducts.map((product, index) => renderProductCard(product, index))}
+              </div>
+            )}
 
         {/* ── Paginacion (solo vista lista) ── */}
-        {!isLoading && !error && viewMode === 'list' && currentProducts.length > PRODUCTS_PER_PAGE && (
+        {!isLoading && !error && currentProducts.length > PRODUCTS_PER_PAGE && (
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-[11px] text-stone-400">
               Mostrando {(currentPage - 1) * PRODUCTS_PER_PAGE + 1}-{Math.min(currentPage * PRODUCTS_PER_PAGE, currentProducts.length)} de {currentProducts.length} productos
@@ -1961,6 +1555,8 @@ export function ProductCatalog({ onLoginRequired }: ProductCatalogProps = {}) {
             <p className="text-sm text-stone-400">No se encontraron productos</p>
           </div>
         )}
+          </div>
+        </div>
       </div>
 
       {/* ── PÁGINA DE PRODUCTO ── */}
