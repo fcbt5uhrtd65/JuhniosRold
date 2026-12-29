@@ -955,3 +955,81 @@ export async function getEmployeePositionHistory(employee: string): Promise<{ da
   const res = await api.get<EmployeePositionHistory[] | PaginatedResponse<EmployeePositionHistory>>(`${POSITION_HISTORY_PATH}${buildQuery({ employee, page_size: 200 })}`);
   return normalizeListResponse(res.data);
 }
+
+export interface EmergencyContactRow {
+  id: string;
+  full_name: string;
+  position: string;
+  department: string;
+  branch: string;
+  phone: string;
+  eps: string;
+  arl: string;
+  contact_name: string;
+  contact_relationship: string;
+  contact_mobile: string;
+  contact_alternate_phone: string;
+  contact_address: string;
+}
+
+export interface EmergencyContactFilters {
+  search?: string;
+  branch?: string;
+  department?: string;
+  missing?: boolean;
+  page?: number;
+}
+
+export interface EmergencyContactPage {
+  count: number;
+  page: number;
+  pages: number;
+  page_size: number;
+  total: number;
+  missing: number;
+  branches: Array<{ id: string; name: string }>;
+  departments: Array<{ id: string; name: string }>;
+  results: EmergencyContactRow[];
+}
+
+function emergencyContactsQuery({ search, branch, department, missing, page }: EmergencyContactFilters): string {
+  const query = new URLSearchParams();
+  if (search) query.set('search', search);
+  if (branch) query.set('branch', branch);
+  if (department) query.set('department', department);
+  if (missing) query.set('missing', '1');
+  if (page && page > 1) query.set('page', String(page));
+  const text = query.toString();
+  return text ? `?${text}` : '';
+}
+
+export async function getEmergencyContacts(filters: EmergencyContactFilters): Promise<EmergencyContactPage> {
+  const res = await api.get<EmergencyContactPage>(
+    `${EMPLOYEES_PATH}emergency-contacts/${emergencyContactsQuery(filters)}`,
+  );
+  return res.data;
+}
+
+export async function exportEmergencyContacts(
+  format: 'pdf' | 'xlsx',
+  filters: EmergencyContactFilters = {},
+): Promise<void> {
+  const token = getAccessToken();
+  if (!token) {
+    throw new Error('Tu sesión expiró. Inicia sesión de nuevo.');
+  }
+  const response = await fetch(`${API_BASE_URL}${EMPLOYEES_PATH}emergency-contacts/export-${format}/${emergencyContactsQuery({ ...filters, page: 1 })}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    throw new Error('No se pudo descargar la lista de contactos.');
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `contactos-emergencia.${format}`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

@@ -31,6 +31,7 @@ import {
   Wallet,
   Calculator,
   Store,
+  HeartPulse,
 } from 'lucide-react';
 
 // Abre la tienda en una pestaña nueva sin salir del panel (ver isStorePreview en App.tsx).
@@ -108,6 +109,7 @@ export function AdminLayout({ children, currentView, onViewChange }: AdminLayout
     { id: 'reports', label: 'Reportes', icon: BarChart3, roles: ['ADMIN'] },
     { id: 'hr', label: 'RRHH', icon: Briefcase, roles: ['ADMIN', 'RRHH', 'SEGURIDAD_SALUD'] },
     { id: 'payroll', label: 'Nómina', icon: Banknote, roles: ['ADMIN', 'RRHH', 'CONTABILIDAD', 'TESORERIA'] },
+    { id: 'emergency-contacts', label: 'Contactos de emergencia', icon: HeartPulse, roles: ['ADMIN', 'RRHH', 'SEGURIDAD_SALUD'] },
     { id: 'employee-portal', label: 'Mis solicitudes', icon: CalendarClock, roles: ['ADMIN', 'SELLER', 'DISTRIBUTOR', 'RRHH', 'EMPLEADO', 'PEDIDOS', 'SEGURIDAD_SALUD'] },
     { id: 'employee-payslips', label: 'Volante de pago', icon: Wallet, roles: employeeAccessRoles },
     { id: 'company-documents', label: 'Reglamento interno', icon: ScrollText, roles: employeeAccessRoles },

@@ -1,4 +1,7 @@
+from django.urls import path
 from rest_framework.routers import DefaultRouter
+
+from .emergency_contacts import EmergencyContactsView
 
 from .views import (
     BranchViewSet,
@@ -25,4 +28,8 @@ router.register("salary-history", EmployeeSalaryHistoryViewSet)
 router.register("position-history", EmployeePositionHistoryViewSet)
 router.register("", EmployeeViewSet, basename="employee")
 
-urlpatterns = router.urls
+urlpatterns = [
+    path("emergency-contacts/", EmergencyContactsView.as_view()),
+    path("emergency-contacts/export-xlsx/", EmergencyContactsView.as_view(export="xlsx")),
+    path("emergency-contacts/export-pdf/", EmergencyContactsView.as_view(export="pdf")),
+] + router.urls

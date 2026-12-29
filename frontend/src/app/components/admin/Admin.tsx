@@ -19,6 +19,7 @@ import { AdminEmployeePortal } from './AdminEmployeePortal';
 import { AdminEmployeePayslips } from './AdminEmployeePayslips';
 import { AdminEmployeeCompanyDocuments } from './AdminEmployeeCompanyDocuments';
 import { AdminEmployeeSettings } from './AdminEmployeeSettings';
+import { AdminEmergencyContacts } from './AdminEmergencyContacts';
 import { AdminLoans } from './AdminLoans';
 import { AdminPaymentAccounts } from './AdminPaymentAccounts';
 import { AdminCosts } from './AdminCosts';
@@ -122,6 +123,8 @@ export function Admin() {
         return <AdminEmployeePayslips />;
       case 'company-documents':
         return <AdminEmployeeCompanyDocuments />;
+      case 'emergency-contacts':
+        return <AdminEmergencyContacts />;
       case 'employee-settings':
         return <AdminEmployeeSettings />;
       case 'loans':
