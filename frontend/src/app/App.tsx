@@ -115,7 +115,6 @@ function PublicSite({ onLoginClick }: { onLoginClick: () => void }) {
       <WhatsAppButton />
       <ScrollToTop />
       <ChatbotLauncher />
-      <FirstPurchasePopup />
       <CookieConsentBar />
     </div>
   );
@@ -314,6 +313,7 @@ export default function App() {
               <SearchProvider>
                 <AppContent />
                 <StorePreviewBar />
+                <FirstPurchasePopup />
               </SearchProvider>
             </CartProvider>
           </NotificationsProvider>
